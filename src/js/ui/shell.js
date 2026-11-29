@@ -17,12 +17,12 @@ function renderSide(){
     if(tabs.length&&open)h+=`<div class="subtree">${tabs.map(t=>`<a class="sti ${on&&S.tab===t.id?'on':''}" href="#${m.id}.${t.id}">${ic(t.icon||'right')}<span>${esc(t.label)}</span>${t.count!=null&&t.count!==''?`<span class="badge ${t.count?(t.red?'red':t.yellow?'yellow':''):''}" style="margin-left:auto">${t.count}</span>`:''}</a>`).join('')}</div>`;
   });
   h+=`</nav><div class="side-foot">`;
-  if(!isAdmin())h+=`<button class="orgbtn" id="org-open" title="Профиль организации"><span class="av">${ic('landmark','sm')}</span><span style="min-width:0"><div class="o-n">${esc(ORG.name)}</div><div class="o-s">ИНН ${ORG.inn}</div></span></button>`;
+  if(!isAdmin())h+=`<button class="orgbtn" id="org-open" title="Профиль организации">${orgAv()}<span style="min-width:0"><div class="o-n">${esc(ORG.name)}</div><div class="o-s">ИНН ${ORG.inn}</div></span></button>`;
   h+=`<div class="foot-row"><button class="btn ghost sm" id="me-open" title="Мой профиль">${ic('user','sm')}Профиль</button>${DEMO.on?'':`<button class="btn ghost sm" id="logout" title="Выйти из аккаунта">${ic('logout','sm')}Выйти</button>`}</div>`;
   h+=demoBox()+`</div>`;
   $('#side').innerHTML=h;
 }
-const PROTO_VER='v175 · 29.11.2026';
+const PROTO_VER='v176 · 29.11.2026';
 // В демо-режиме — только «Войти как» (без администратора платформы) и «Очистить рабочие данные»
 function demoBox(){if(DEMO.on)return `<div class="demo"><div class="row" style="gap:6px"><b>${LE('land.demo.box')}</b></div><label for="demo-user">Войти как:</label>${sel('demo-user',EMP.filter(e=>e.active).map(e=>[e.id,`${e.short} — ${ROLES.find(r=>r.id===e.role).name}`]),S.me)}<div class="demo-db"><button type="button" class="linkbtn" data-db="clear">Очистить рабочие данные</button></div><span>${LE('land.demo.box.sub')}</span></div>`;
   return `<div class="demo"><div class="row" style="gap:6px"><b>Прототип ${PROTO_VER}</b></div><label>Данные:</label>${sel('demo-data-x',[['demo','Демо-данные'],['empty','Пустая организация']],DATA_MODE,'data-demo-data aria-label="Данные макета"')}<label for="demo-user">Войти как:</label>${sel('demo-user',[...EMP.filter(e=>e.active).map(e=>[e.id,`${e.short} — ${ROLES.find(r=>r.id===e.role).name}`]),['admin','Администратор платформы']],S.me)}<button type="button" class="linkbtn" data-demo-fail style="align-self:flex-start">Показать ошибку загрузки списка</button><label>Данные прототипа:</label><div class="demo-db"><button type="button" class="linkbtn" data-db="export">Экспорт TemDB.json</button><button type="button" class="linkbtn" data-db="load">Загрузить TemDB.json</button><button type="button" class="linkbtn" data-db="clear">Очистить рабочие данные</button><button type="button" class="linkbtn" data-db="ref">Экспорт refDB.json</button><button type="button" class="linkbtn" data-db="gked">Экспорт gkedDB.json</button></div><span>${DATA_MODE==='empty'?'Организация как сразу после регистрации.':'Демо-данные из demoDB.json.'} Все изменения сохраняются в этом браузере (TemDB). Файлы данных: ${DBSRC.demo.from}.</span></div>`}
@@ -35,7 +35,7 @@ function renderBnav(){
 function renderSheet(){
   $('#sheet').innerHTML=`<div class="grabber"></div>
   ${(()=>{const ids=BNAV[isAdmin()?'admin':'business'];const rest=mods().filter(m=>!ids.includes(m.id)&&!m.hidden);return rest.length?`<div class="sheet-mods" role="navigation" aria-label="Другие модули">${rest.map(m=>`<button data-shmod="${m.id}" class="${S.mod===m.id?'on':''}">${ic(m.icon)}<span>${esc(m.short||m.title)}</span>${m.id==='kpi'?kMissBadge('margin-left:auto'):m.id==='kb'&&newsUnread()?`<span class="kb-dot gray" title="Непрочитанные новости: ${newsUnread()}"></span>`:m.id==='kb'&&kbDot()?'<span class="kb-dot" title="Начните с Базы знаний"></span>':''}</button>`).join('')}</div>`:''})()}
-  ${isAdmin()?'':`<button class="orgbtn" data-sh="org"><span class="av">${ic('landmark','sm')}</span><span><div class="o-n">${esc(ORG.name)}</div><div class="o-s">Профиль организации</div></span></button>`}
+  ${isAdmin()?'':`<button class="orgbtn" data-sh="org">${orgAv()}<span><div class="o-n">${esc(ORG.name)}</div><div class="o-s">Профиль организации</div></span></button>`}
   <button class="orgbtn" data-sh="me"><span class="av round">${initials(me().fio)}</span><span><div class="o-n">Мой профиль</div><div class="o-s">${esc(me().fio)}</div></span></button>
   ${DEMO.on?'':`<button class="orgbtn" data-sh="out"><span class="av">${ic('logout','sm')}</span><span><div class="o-n">Выйти из аккаунта</div></span></button>`}${demoBox().replace('id="demo-user"','id="demo-user-m"').replace('for="demo-user"','for="demo-user-m"').replace('id="demo-data-x"','id="demo-data-m"')}`;
 }
@@ -52,8 +52,11 @@ function renderPage(fresh){
   if(fresh){page.classList.remove('pg-in');void page.offsetWidth;page.classList.add('pg-in')}
   // Все способы добавления — пункты меню «+ Добавить» (на ПК и телефоне); btn:true — отдельная кнопка на ПК (сейчас не используется)
   const all=m.add?m.add().filter(Boolean):[];const btns=isMobile()?[]:all.filter(a=>a.btn),adds=isMobile()?all:all.filter(a=>!a.btn);
+  // Доработки 29.11.2026 «Компактный интерфейс», п. 2: на ПК вкладки модуля — в верхней панели после лупы; на телефоне — как прежде, строкой под ней
+  const tabsH=tabs.length?`<div class="tabs" id="tabs" role="tablist">${tabs.map((t,ti)=>`${ti&&t.group&&t.group!==tabs[ti-1].group?`<span class="tab-sep" aria-hidden="true"></span>`:''}<a class="tab ${S.tab===t.id?'on':''}" role="tab" aria-selected="${S.tab===t.id}" href="#${m.id}.${t.id}" title="${esc(t.group?t.group+' · '+t.label:t.label)}">${ic(t.icon||'right')}<span class="lbl">${esc(t.label)}</span>${t.count!=null&&t.count!==''?`<span class="badge ${t.count?(t.red?'red':t.yellow?'yellow':''):''}">${t.count}</span>`:''}</a>`).join('')}</div>`:'';
+  const tbt=$('#tb-tabs');if(tbt)tbt.innerHTML=isMobile()?'':tabsH;
   page.innerHTML=`<div class="tabrow"><span class="tr-l"></span>
-  ${tabs.length?`<div class="tabs" id="tabs" role="tablist">${tabs.map((t,ti)=>`${ti&&t.group&&t.group!==tabs[ti-1].group?`<span class="tab-sep" aria-hidden="true"></span>`:''}<a class="tab ${S.tab===t.id?'on':''}" role="tab" aria-selected="${S.tab===t.id}" href="#${m.id}.${t.id}" title="${esc(t.group?t.group+' · '+t.label:t.label)}">${ic(t.icon||'right')}<span class="lbl">${esc(t.label)}</span>${t.count!=null&&t.count!==''?`<span class="badge ${t.count?(t.red?'red':t.yellow?'yellow':''):''}">${t.count}</span>`:''}</a>`).join('')}</div>`:''}<div class="tr-r"><button type="button" class="icon-btn stat-btn" id="stat-btn" hidden aria-label="Статистика" title="Скрыть или показать статистику">${ic('chart')}</button>${btns.map((a,i)=>`<button class="btn add-x" data-addx="${i}" title="${esc(a.label)}">${ic(a.icon)}<span class="lbl">${esc(a.label)}</span>${a.beta?'<span class="pill yellow sm beta-p">Бета</span>':''}</button>`).join('')}${adds.length?`<button class="btn cta add-btn" id="add-btn" title="Добавить">${ic('plus')}<span class="lbl">Добавить</span>${adds.length>1?ic('down','sm'):''}</button>`:''}</div></div>${typeof subBanHtml==='function'?subBanHtml():''}<div id="mbody" style="display:flex;flex-direction:column;gap:14px;min-width:0"></div>`;
+  ${isMobile()?tabsH:''}<div class="tr-r"><button type="button" class="icon-btn stat-btn" id="stat-btn" hidden aria-label="Статистика" title="Скрыть или показать статистику">${ic('chart')}</button>${btns.map((a,i)=>`<button class="btn add-x" data-addx="${i}" title="${esc(a.label)}">${ic(a.icon)}<span class="lbl">${esc(a.label)}</span>${a.beta?'<span class="pill yellow sm beta-p">Бета</span>':''}</button>`).join('')}${adds.length?`<button class="btn cta add-btn" id="add-btn" title="Добавить">${ic('plus')}<span class="lbl">Добавить</span>${adds.length>1?ic('down','sm'):''}</button>`:''}</div></div>${typeof subBanHtml==='function'?subBanHtml():''}<div id="mbody" style="display:flex;flex-direction:column;gap:14px;min-width:0"></div>`;
   const runAdd=b=>{if(adds.length===1)adds[0].run();else menu(b,adds.map(a=>a.sep?a:({label:a.label,icon:a.icon,run:a.run,badge:a.beta?'Бета':'',sub:a.sub||''})))};
   $$('[data-addx]',page).forEach(b=>b.onclick=()=>btns[+b.dataset.addx].run());
   const ab=$('#add-btn');if(ab)ab.onclick=()=>runAdd(ab);
@@ -64,6 +67,9 @@ function renderPage(fresh){
   plMob(m);
   {const sb=$('#stat-btn');const has=!!$('#mbody .plates');sb.hidden=!has||isMobile();const k='stats.'+m.id;const off=()=>store.get(k,'off')==='off';const ap=()=>{page.classList.toggle('nostats',off());sb.classList.toggle('on',!off());sb.setAttribute('aria-pressed',String(!off()));sb.title=off()?'Показать статистику':'Скрыть статистику'};ap();sb.onclick=()=>{store.set(k,off()?'on':'off');ap();fitTabs();ckHit('stats')}}
   S.preset=null;
+  // п. 2: пустая строка над содержимым (вкладки ушли наверх, нет «Сегодня …», статистики и «+ Добавить») не занимает место
+  {const tr=$('.tabrow',page);if(tr)tr.classList.toggle('tr-empty',!isMobile()&&!$('.tr-l',tr).childElementCount&&![...$('.tr-r',tr).children].some(x=>!x.hidden))}
+  tbSearchSync();
   fitTabs();
   pane.scrollTop=keep;ckVisit();
   /* Верхняя панель (17.11.2026, «Меньше текста», ТЗ п. 9): короткое название модуля; вкладка подсвечена в строке вкладок и в панели не повторяется.
@@ -85,9 +91,22 @@ function plMob(m){if(!isMobile())return;const pl=$('#mbody .plates:not(.static)'
   const paint=()=>{b.textContent=on()?'Свернуть':`Ещё ${n-3}`;b.setAttribute('aria-expanded',String(on()))};paint();pl.after(b);
   b.onclick=()=>{on()?PL_ALL.delete(k):PL_ALL.add(k);pl.classList.toggle('pl-all',on());paint()}}
 function fitTabs(){const t=$('#tabs');if(!t)return;const ab=$('#add-btn');const ax=$$('.add-x');const over=()=>t.scrollWidth>t.clientWidth+2;t.classList.remove('compact','tight','tight2');if(ab)ab.classList.remove('slim');ax.forEach(x=>x.classList.remove('slim'));
+  const top=!!t.closest('.topbar');if(top){$('#topbar').classList.remove('tb-tight');$$('.tab-ov',t).forEach(x=>x.classList.remove('tab-ov'));const mb=$('#tab-more');if(mb)mb.parentNode.removeChild(mb)}
+  if(isMobile()){if(ab&&over())ab.classList.add('slim');if(over())t.classList.add('compact')}else if(top){tabsFitTop(t,over)}else{if(over())ax.forEach(x=>x.classList.add('slim'));if(over())t.classList.add('tight');if(over())t.classList.add('tight2')}
   if(isMobile()){if(ab&&over())ab.classList.add('slim');if(over())t.classList.add('compact')}else{if(over())ax.forEach(x=>x.classList.add('slim'));if(over())t.classList.add('tight');if(over())t.classList.add('tight2')}
   // центрируем активную вкладку только по горизонтали: scrollIntoView прокрутил бы и страницу
   const on=$('.tab.on',t);if(on&&over())t.scrollLeft=tabsTarget(t,on)}
+/* Доработки 29.11.2026, п. 2: вкладки в верхней панели ПК. Не помещаются — сначала часы без даты и вкладки плотнее, потом без значков,
+   потом последние вкладки (кроме открытой) уходят в «Ещё N ▾» со счётчиками */
+function tabsFitTop(t,over){const tb=$('#topbar');if(over())tb.classList.add('tb-tight');if(over())t.classList.add('tight');if(over())t.classList.add('tight2');if(!over())return;
+  const all=$$('.tab',t),hid=[];const mb=document.createElement('button');mb.type='button';mb.className='tab tab-more';mb.id='tab-more';mb.setAttribute('aria-haspopup','menu');t.appendChild(mb);
+  const paint=()=>{const n=hid.reduce((a,x)=>{const b=$('.badge.red',x);return a+(b?+b.textContent||0:0)},0);mb.innerHTML=`<span class="lbl">Ещё ${hid.length}</span>${n?`<span class="badge red">${n}</span>`:''}${ic('down','sm')}`;mb.title='Другие вкладки: '+hid.map(x=>$('.lbl',x).textContent).join(', ')};
+  for(let i=all.length-1;i>=0&&over();i--){if(all[i].classList.contains('on'))continue;all[i].classList.add('tab-ov');hid.unshift(all[i]);paint()}
+  if(!hid.length){mb.parentNode.removeChild(mb);return}
+  $$('.tab-sep',t).forEach(x=>{let n=x.nextElementSibling;while(n&&n.classList.contains('tab-ov'))n=n.nextElementSibling;if(!n||!n.matches('.tab:not(.tab-more)'))x.classList.add('tab-ov')});
+  mb.onclick=()=>menu(mb,hid.map(x=>{const b=$('.badge',x);return {label:$('.lbl',x).textContent+(b&&b.textContent?' · '+b.textContent:''),icon:'right',run:()=>{location.hash=x.getAttribute('href').slice(1)}}}))}
+// Поиск (п. 2): на ПК — кнопка-лупа после названия модуля; поле раскрывается по нажатию и остаётся открытым, пока в нём есть текст
+function tbSearchSync(){const tb=$('#topbar'),q=$('#q');if(!tb||!q)return;tb.classList.toggle('searching',!!S.search||document.activeElement===q)}
 // Положение вкладки внутри строки вкладок (не зависит от прокрутки) и прокрутка, при которой вкладка по центру — её же берёт листание вкладок свайпом
 const tabRelL=(t,b)=>b.getBoundingClientRect().left-t.getBoundingClientRect().left-t.clientLeft+t.scrollLeft;
 function tabsTarget(t,on){on=on||$('.tab.on',t);if(!on||t.scrollWidth<=t.clientWidth+2)return 0;return Math.max(0,Math.min(t.scrollWidth-t.clientWidth,tabRelL(t,on)-(t.clientWidth-on.offsetWidth)/2))}
@@ -115,8 +134,17 @@ function initTop(){
   S.wide=store.get('wide',false);paintWide();$('#wide').onclick=()=>{S.wide=!S.wide;store.set('wide',S.wide);paintWide();fitTabs()};
   $('#theme').onclick=e=>{ckHit('theme');setTheme(effTheme()==='dark'?'light':'dark',e.currentTarget)};
   let deb;$('#q').addEventListener('input',e=>{clearTimeout(deb);deb=setTimeout(()=>{S.search=e.target.value;if(S.search)ckHit('search');ACTIVE.forEach(g=>{g.s.page=0;g.refresh()});if(S.mod==='reports'&&S.tab==='matrix')renderPage()},120)});
-  $('#q-open').onclick=()=>{$('#topbar').classList.add('searching');$('#q').focus()};
-  $('#q').addEventListener('blur',()=>{if(!S.search)$('#topbar').classList.remove('searching')});
+  $('#q-open').onclick=()=>{$('#topbar').classList.add('searching');$('#q').focus();fitTabs()};
+  $('#q').addEventListener('blur',()=>{if(!S.search){$('#topbar').classList.remove('searching');fitTabs()}});
+  $('#q').addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.target.value)e.target.blur()});
   tick();setInterval(tick,20000);bellInit();
 }
-
+/* Доработки 29.11.2026, п. 1: подсказка плашки статистики — её описание при наведении мышью или фокусе с клавиатуры (ПК); окно поверх, не обрезается прокруткой */
+(()=>{let tip=null;const hide=()=>{if(tip)tip.hidden=true};
+  const show=pl=>{const sb=pl&&pl.querySelector('.pl-sub');if(!sb||isMobile()||!sb.textContent.trim())return hide();
+    if(!tip){tip=document.createElement('div');tip.className='pl-tip';tip.id='pl-tip';tip.setAttribute('role','tooltip');document.body.appendChild(tip)}
+    tip.innerHTML=sb.innerHTML;tip.hidden=false;const r=pl.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight;
+    let x=Math.min(Math.max(8,r.left),innerWidth-w-8),y=r.bottom+6;if(y+h>innerHeight-8)y=r.top-h-6;tip.style.left=x+'px';tip.style.top=y+'px'};
+  document.addEventListener('mouseover',e=>{const pl=e.target.closest&&e.target.closest('.plate');if(pl)show(pl);else hide()});
+  document.addEventListener('focusin',e=>{const pl=e.target.closest&&e.target.closest('.plate');if(pl)show(pl);else hide()});
+  document.addEventListener('scroll',hide,true);document.addEventListener('click',hide,true)})();

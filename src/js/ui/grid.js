@@ -87,6 +87,8 @@ function grid(host,cfg){
     const selRows=[...s.sel].filter(id=>byId[id]);s.sel=new Set(selRows);
     const fk=Object.keys(s.filters).filter(k=>ac.find(c=>c.key===k));
     let h=`<div class="gtools">`;
+    // cfg.lead — свой переключатель в начале панели над списком, на уровне «Таблица / Карточки / Доска» (доработки 29.11.2026, п. 3: «Все / Сдать / Уплатить»)
+    if(cfg.lead)h+=`<div class="glead">${cfg.lead(rows)}</div>`;
     if(s.sel.size&&cfg.bulk){h+=`<div class="bulkbar"><b>Выбрано: ${s.sel.size}</b>${cfg.bulk.map((b,i)=>`<button class="btn sm ${b.danger?'danger':''}" data-bulk="${i}">${ic(b.icon||'check')}${esc(b.label)}</button>`).join('')}<button class="icon-btn sm" data-a="unsel" aria-label="Снять выбор" title="Снять выбор">${ic('x')}</button></div>`}
     else h+=`<div class="gcount">${cfg.caption?cfg.caption(rows):`<span>${total} ${plural(total,...(cfg.noun||['запись','записи','записей']))}</span>`}</div>`;
     h+=`<div class="grow"></div>`;

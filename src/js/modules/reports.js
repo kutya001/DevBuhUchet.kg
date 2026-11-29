@@ -3,10 +3,11 @@
 /* ═════════════ Отчеты для сдачи ═════════════ */
 function repTabs(){const c=counts();return [
  {id:'week',label:'На неделе',icon:'calendar',count:c.week},
+ // Доработки 29.11.2026, п. 3: «По месяцам» — второй вкладкой
+ {id:'months',label:'По месяцам',icon:'layers'},
  {id:'overdue',label:'Просрочено',icon:'alert',count:c.overdue,red:true},
  repConfOn()?{id:'waiting',label:'Ожидают подтверждения',icon:'hourglass',count:c.waiting}:null,
  {id:'all',label:'Все отчёты',icon:'list'},
- {id:'months',label:'По месяцам',icon:'layers'},
  {id:'matrix',label:'Кто что сдаёт',icon:'matrix'},
  feat('calendar')?{id:'calendar',label:'Календарь',icon:'calendar'}:null]}
 function repAdd(){return [can('assign')?{label:'Назначить отчёты массово',icon:'matrix',run:massAssignDlg}:null,can('changeStatus')?{label:'Разовый отчёт',icon:'file',run:adhocDlg}:null].filter(Boolean)}
@@ -88,6 +89,9 @@ function repGrid(host,id,rows,extra={}){
 // «Сдать» — not yet submitted reports that need submitting; «Уплатить» — not yet paid reports that need paying.
 function actQ(r,q){if(q==='all')return true;const t=tR(r);if(r.status==='Не требуется'||r.superseded)return false;
   if(q==='sub')return !t.payOnly&&OPEN.has(r.status);return t.sum&&(r.sum==null||r.sum>0&&r.paid<r.sum)}
+// Переключатель «Все / Сдать / Уплатить» со счётчиками — для панели над списком (cfg.lead); нажатие ловится на самом списке
+function actqHtml(base,q){const rs=base();return `<div class="chipsel actq" id="actq" role="group" aria-label="Что нужно сделать">${[['all','Все'],['sub','Сдать'],['pay','Уплатить']].map(([k,l])=>`<button type="button" data-aq="${k}" class="${q===k?'on':''}" aria-pressed="${q===k}">${l}<span class="n">${rs.filter(r=>actQ(r,k)).length}</span></button>`).join('')}</div>`}
+function actqBind(host){if(!host||host.dataset.aqb)return;host.dataset.aqb='1';host.addEventListener('click',e=>{const b=e.target.closest('[data-aq]');if(!b)return;e.stopPropagation();S.repAct=b.dataset.aq;renderPage()})}
 function renderReports(body,tab,fresh){
   const vr=visReports();const[w0,w1]=weekRange();const month=ym(TODAY);
   if(tab==='waiting'&&!repConfOn())tab='all';
@@ -111,8 +115,8 @@ function renderReports(body,tab,fresh){
     if(tab==='waiting'){rows=()=>repWaitList();extra.waiting=true;extra.emptyTitle='Нет отчётов, ожидающих подтверждения';if(can('repConfirm'))extra.cfg={bulk:[{label:'Подтвердить',icon:'check',run:(rs,done)=>repConfDlg(rs,done)}]}}
     if(tab==='all'){rows=()=>visReports()}
     const base=rows;const q=S.repAct||'all';rows=()=>base().filter(r=>actQ(r,q));
-    $('#rg',body).insertAdjacentHTML('beforebegin',`<div class="chipsel actq" id="actq" role="group" aria-label="Что нужно сделать">${[['all','Все'],['sub','Сдать'],['pay','Уплатить']].map(([k,l])=>`<button type="button" data-aq="${k}" class="${q===k?'on':''}">${l}<span class="n">${base().filter(r=>actQ(r,k)).length}</span></button>`).join('')}</div>`);
-    $('#actq',body).onclick=e=>{const b=e.target.closest('[data-aq]');if(!b)return;S.repAct=b.dataset.aq;renderPage()};
+    // Доработки 29.11.2026, п. 3: «Все / Сдать / Уплатить» — в панели над списком, в одном ряду с «Таблица / Карточки / Доска»
+    extra.cfg=Object.assign(extra.cfg||{},{lead:()=>actqHtml(base,q)});actqBind($('#rg',body));
     repGrid($('#rg',body),'rep-'+tab,rows,extra);
     return;
   }

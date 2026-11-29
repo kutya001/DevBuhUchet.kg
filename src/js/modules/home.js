@@ -1,7 +1,8 @@
 'use strict';
 // Модуль «Главная»
 /* ═════════════ Главная ═════════════ */
-function plate({icon,color,label,value,unit,sub,on,id}){return `<button class="plate ${on?'on':''}" data-plate="${id}"><span class="pl-top"><span class="pl-dot ${color}">${ic(icon)}</span>${esc(label)}</span><span class="pl-val">${value}${unit?`<small>${unit}</small>`:''}</span>${sub?`<span class="pl-sub">${sub}</span>`:''}</button>`}
+// Доработки 29.11.2026, п. 1: на ПК число — в одном ряду с названием, описание (sub) — подсказкой при наведении (#pl-tip, shell.js); wide — плашка на две колонки (длинная сумма)
+function plate({icon,color,label,value,unit,sub,on,id,wide}){return `<button class="plate ${on?'on':''} ${wide?'pl-w':''}" data-plate="${id}"><span class="pl-top"><span class="pl-dot ${color}">${ic(icon)}</span>${esc(label)}</span><span class="pl-val">${value}${unit?`<small>${unit}</small>`:''}</span>${sub?`<span class="pl-sub">${sub}</span>`:''}</button>`}
 function homeTabs(){return [{id:'today',label:'Сводка',icon:'home'},feat('fee')&&can('fee')?{id:'analytics',label:'Аналитика',icon:'chart'}:null,can('staffStats')?{id:'act',label:'Активность',icon:'users'}:null]}
 function renderHome(body,tab){
   if(tab==='analytics')return renderAnalytics(body);
@@ -18,6 +19,8 @@ function renderHome(body,tab){
   let h=`<div class="hello"><span>Сегодня <b>${d.getUTCDate()} ${MONTHS_G[d.getUTCMonth()]}, ${DOW[d.getUTCDay()]}</b></span>${seeAll('reports')?'':`<span class="tag" title="Вы видите только своих контрагентов и свои отчёты">Только мои</span>`}${isWeekend()?`<span class="faint">выходной ${tipI(`Показана ближайшая рабочая неделя: ${fmtD(w0).slice(0,5)}–${fmtD(w1).slice(0,5)}`)}</span>`:''}</div>`;
   // Организация без контрагентов: та же сводка с нулями и одна строка-подсказка
   if(!CPS.length)h+=`<div class="note fe-note">${ic('building')}<span class="grow">Добавьте контрагентов, чтобы здесь появились сроки и суммы.</span>${can('createCp')||can('cpImport')?`<button class="btn cta sm" data-goto="cps.all">${ic('plus','sm')}Перейти к контрагентам</button>`:''}</div>`;
+  // п. 1: «Должники по обслуживанию» — плашкой в общем ряду вместо отдельного блока внизу «Главной»; нажатие — список «Должники»
+  const deb=feat('fee')&&can('fee')?visCps().filter(c=>c.feeDebt>0):null;
   h+=`<div class="plates">
    ${plate({id:'ovr',icon:'alert',color:ovRep.length?'red':'green',label:'Просрочено отчётов',value:ovRep.length,sub:ovRep.length?'срок прошёл, отчёт не сдан':'всё сдано в срок'})}
    ${feat('taxpay')?plate({id:'ovp',icon:'wallet',color:ovPay.length?'red':'green',label:'Просрочено оплат',value:ovPay.length,sub:ovPay.length?som(ovPay.reduce((a,r)=>a+r.sum-r.paid,0))+' не оплачено':'долгов в бюджет нет'}):''}
@@ -27,12 +30,11 @@ function renderHome(body,tab){
    ${feat('tasks')&&can('tasksConfirm')?(()=>{const pd=allTasks().filter(t=>taskPend(t)&&t.exec!==S.me);return plate({id:'tpend',icon:'hourglass',color:pd.length?'purple':'green',label:'Ждут подтверждения',value:pd.length,sub:pd.length?'выполненные задачи сотрудников':'подтверждать нечего'})})():''}
    ${kMissOk()?(()=>{const k=kMissCnt();return plate({id:'kmiss',icon:'gauge',color:k.n?(k.over?'red':'yellow'):'green',label:'Не заполнены показатели',value:k.n,sub:k.n?(k.over?'контрагентов, есть просроченные месяцы':'контрагентов, срок ещё не прошёл'):'всё внесено'})})():''}
    ${feat('tasks')?plate({id:'tsk',icon:'task',color:'purple',label:'Мои задачи на сегодня',value:myTasks.length,sub:myTasks.filter(t=>t.date<TODAY).length?myTasks.filter(t=>t.date<TODAY).length+' просрочено':'включая просроченные'}):''}
+   ${deb?plate({id:'deb',icon:'wallet',color:deb.length?'orange':'green',label:'Должники по обслуживанию',value:fmtM(deb.reduce((a,c)=>a+c.feeDebt,0),false),unit:'сом',sub:deb.length?`${deb.length} ${plural(deb.length,'контрагент','контрагента','контрагентов')} с долгом за обслуживание`:'долгов за обслуживание нет',wide:true}):''}
   </div>`;
   // Доработки 29.11.2026 и замечания к v173: календарь первым; под ним две половины — «Ждут моих действий» и «Статистика» (реагирует на выбранный в календаре день или период)
   h+=`<div class="box home-cal"><h3>Календарь<span class="grow"></span></h3><div id="home-cal"></div></div>`;
   h+=`<div class="home-row">${homeActHtml()||`<div class="box home-act"><h3>Ждут моих действий</h3><div class="cal-empty">${ic('ok')}<span>Сейчас ничего не ждёт ваших действий.</span></div></div>`}<div class="box home-stats" id="home-stats"></div></div>`;
-  const deb=feat('fee')&&can('fee')?visCps().filter(c=>c.feeDebt>0):[];
-  if(deb.length)h+=`<div class="box"><h3>Должники по обслуживанию<span class="grow"></span><button class="linkbtn" data-goto="cps.debtors" style="text-transform:none;letter-spacing:0;font-size:12.5px">Открыть список</button></h3><div class="row"><span class="pl-val" style="font-size:22px">${som(deb.reduce((a,c)=>a+c.feeDebt,0))}</span><span class="muted">${deb.length} ${plural(deb.length,'контрагент','контрагента','контрагентов')}</span></div></div>`;
   body.innerHTML=h;
   // ПК: строка «Сегодня …» — в ряд с вкладками, слева (замечания к v174: верх «Главной» компактнее)
   if(!isMobile()){const hl=$('.hello',body),tl=$('.tabrow .tr-l');if(hl&&tl){tl.innerHTML='';hl.classList.add('in-tabs');tl.appendChild(hl)}}
@@ -42,7 +44,7 @@ function renderHome(body,tab){
     if(b=e.target.closest('[data-plate]')){const id=b.dataset.plate;
       if(id==='ovr')go('reports','overdue',{ovk:{type:'enum',vals:['Сдача','Сдача и оплата']}});if(id==='ovp')go('reports','overdue',{ovk:{type:'enum',vals:['Оплата','Сдача и оплата']}});
       if(id==='wks')go('reports','week',{status:{type:'enum',vals:['К сдаче','В работе','Требует исправления']},due:{type:'date',from:w0,to:w1}});if(id==='wkp')go('reports','week',{paystatus:{type:'enum',vals:['Не оплачено','Оплачено частично']},paydue:{type:'date',from:w0,to:w1},sum:{type:'num',from:0.01}});
-      if(id==='wait')go('reports','waiting');if(id==='kmiss')go('kpi','missing');if(id==='tpend'){go('tasks',can('tasksAll')?'all':'mine',{status:{type:'enum',vals:['На подтверждении']}});return}if(id==='tsk'){S.taskView='day';go('tasks','mine',{date:{type:'date',from:null,to:TODAY},open:{type:'enum',vals:['Да']}})}return}
+      if(id==='wait')go('reports','waiting');if(id==='kmiss')go('kpi','missing');if(id==='tpend'){go('tasks',can('tasksAll')?'all':'mine',{status:{type:'enum',vals:['На подтверждении']}});return}if(id==='deb'){go('cps','debtors');return}if(id==='tsk'){S.taskView='day';go('tasks','mine',{date:{type:'date',from:null,to:TODAY},open:{type:'enum',vals:['Да']}})}return}
     if(b=e.target.closest('[data-hact]')){homeActRun(b.dataset.hact);return}
     if(b=e.target.closest('[data-hmore]')){S.homeActAll=!S.homeActAll;renderPage();return}
     if(b=e.target.closest('[data-goto]')){const[a,t]=b.dataset.goto.split('.');go(a,t);return}
