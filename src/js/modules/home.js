@@ -28,18 +28,15 @@ function renderHome(body,tab){
    ${kMissOk()?(()=>{const k=kMissCnt();return plate({id:'kmiss',icon:'gauge',color:k.n?(k.over?'red':'yellow'):'green',label:'Не заполнены показатели',value:k.n,sub:k.n?(k.over?'контрагентов, есть просроченные месяцы':'контрагентов, срок ещё не прошёл'):'всё внесено'})})():''}
    ${feat('tasks')?plate({id:'tsk',icon:'task',color:'purple',label:'Мои задачи на сегодня',value:myTasks.length,sub:myTasks.filter(t=>t.date<TODAY).length?myTasks.filter(t=>t.date<TODAY).length+' просрочено':'включая просроченные'}):''}
   </div>`;
-  const month=ym(TODAY);
-  const people=(seeAll('reports')?EMP.filter(e=>e.active&&e.role!=='owner'):[u]);
-  const prog=people.map(e=>{const rs=REPORTS.filter(r=>!r.superseded&&r.resp===e.id&&ym(r.due)===month&&r.status!=='Не требуется');const done=rs.filter(r=>r.status==='Сдан').length;return {e,done,all:rs.length}}).filter(x=>x.all);
-  // Доработки 29.11.2026: «Ждут моих действий», календарь всех событий со срезом дня; «Ближайшие сроки сдачи» и «Мои задачи на сегодня» показывает срез «Сегодня»
-  h+=homeActHtml();
+  // Доработки 29.11.2026 и замечания к v173: календарь первым; под ним две половины — «Ждут моих действий» и «Статистика» (реагирует на выбранный в календаре день или период)
   h+=`<div class="box home-cal"><h3>Календарь<span class="grow"></span></h3><div id="home-cal"></div></div>`;
+  h+=`<div class="home-row">${homeActHtml()||`<div class="box home-act"><h3>Ждут моих действий</h3><div class="cal-empty">${ic('ok')}<span>Сейчас ничего не ждёт ваших действий.</span></div></div>`}<div class="box home-stats" id="home-stats"></div></div>`;
   const deb=feat('fee')&&can('fee')?visCps().filter(c=>c.feeDebt>0):[];
-  h+=`<div class="cols2"><div class="box"><h3>Отчёты со сроком в этом месяце: сдано</h3>${prog.map(p=>`<div class="prog"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(p.e.short)}</span><div class="bar" role="progressbar" aria-valuenow="${p.done}" aria-valuemax="${p.all}"><i style="width:${Math.round(p.done/p.all*100)}%"></i></div><span class="n">${p.done} из ${p.all}</span></div>`).join('')||'<div class="muted">Нет отчётов со сроком в этом месяце.</div>'}</div>
-  ${deb.length?`<div class="box"><h3>Должники по обслуживанию<span class="grow"></span><button class="linkbtn" data-goto="cps.debtors" style="text-transform:none;letter-spacing:0;font-size:12.5px">Открыть список</button></h3><div class="row"><span class="pl-val" style="font-size:22px">${som(deb.reduce((a,c)=>a+c.feeDebt,0))}</span><span class="muted">${deb.length} ${plural(deb.length,'контрагент','контрагента','контрагентов')}</span></div></div>`:'<div></div>'}</div>`;
+  if(deb.length)h+=`<div class="box"><h3>Должники по обслуживанию<span class="grow"></span><button class="linkbtn" data-goto="cps.debtors" style="text-transform:none;letter-spacing:0;font-size:12.5px">Открыть список</button></h3><div class="row"><span class="pl-val" style="font-size:22px">${som(deb.reduce((a,c)=>a+c.feeDebt,0))}</span><span class="muted">${deb.length} ${plural(deb.length,'контрагент','контрагента','контрагентов')}</span></div></div>`;
   body.innerHTML=h;
   calRender($('#home-cal',body),'home');
-  body.onclick=e=>{let b;if(e.target.closest('.calw'))return;
+  calStatsRender($('#home-stats',body),'home');
+  body.onclick=e=>{let b;if(e.target.closest('.calw,.home-stats'))return;
     if(b=e.target.closest('[data-plate]')){const id=b.dataset.plate;
       if(id==='ovr')go('reports','overdue',{ovk:{type:'enum',vals:['Сдача','Сдача и оплата']}});if(id==='ovp')go('reports','overdue',{ovk:{type:'enum',vals:['Оплата','Сдача и оплата']}});
       if(id==='wks')go('reports','week',{status:{type:'enum',vals:['К сдаче','В работе','Требует исправления']},due:{type:'date',from:w0,to:w1}});if(id==='wkp')go('reports','week',{paystatus:{type:'enum',vals:['Не оплачено','Оплачено частично']},paydue:{type:'date',from:w0,to:w1},sum:{type:'num',from:0.01}});

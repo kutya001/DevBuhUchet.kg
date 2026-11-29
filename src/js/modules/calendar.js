@@ -24,10 +24,17 @@ function calState(place){
   if(S.calv[place])return S.calv[place];
   const sv=store.get('g5.cal.'+place,null)||{};const P=CAL_P[place];
   const st={view:CAL_VIEWS.some(v=>v[0]===sv.view)?sv.view:'month',anchor:TODAY,sel:null,
+    grp:place==='home'&&['task','rep'].includes(sv.grp)?sv.grp:'all',hol:sv.hol!==false,
     f:Object.assign({kinds:P.on.slice(),who:'all',emp:'',cp:'',rt:'',cat:'',over:false},sv.f||{})};
   st.f.kinds=st.f.kinds.filter(k=>P.kinds.includes(k));
   return S.calv[place]=st}
-const calSave=(place,st)=>store.set('g5.cal.'+place,{view:st.view,f:st.f});
+const calSave=(place,st)=>store.set('g5.cal.'+place,{view:st.view,f:st.f,grp:st.grp,hol:st.hol});
+// Мини-кнопки «Все / Задачи / Отчёты» на «Главной» (замечания 29.11): сужают показ поверх «Фильтров»
+const CAL_G={task:['task','ser','tdone'],rep:['due','fc','pay','done']};
+const calGrpOk=(st,k)=>st.grp==='all'||CAL_G[st.grp].includes(k);
+const calFReset=place=>({kinds:CAL_P[place].on.slice(),who:'all',emp:'',cp:'',rt:'',cat:'',over:false});
+// Первоначальный вид: месяц на текущем месяце, без среза, фильтров и «На весь экран», «Все», праздники видны
+const calIsInit=place=>{const st=calState(place);return st.view==='month'&&ym(st.anchor)===ym(TODAY)&&!st.sel&&!st.full&&!st.noDef&&calFDef(place)&&st.grp==='all'&&st.hol};
 const calFDef=place=>{const st=calState(place),P=CAL_P[place],f=st.f;return f.who==='all'&&!f.emp&&!f.cp&&!f.rt&&!f.cat&&!f.over&&f.kinds.length===P.on.length&&P.on.every(k=>f.kinds.includes(k))};
 // Видит ли сотрудник чужое (тогда есть «Только моё / Вся организация» и «Сотрудник»)
 const calSeeOthers=place=>place==='task'?can('tasksAll'):place==='rep'?seeAll('reports'):seeAll('reports')||can('tasksAll');
@@ -66,7 +73,7 @@ function calForecast(st,from,to){const f=st.f,hz=calHorizon();if(to>hz)to=hz;if(
         out.push({k:'fc',date:due,cp:c.id,t:a.t,resp:c.resp,phuman:phuman(t,p)})})})});
   return out}
 // Все события места за период [from, to]; «В течение месяца» — задачи «На месяц» и их повторы, по месяцу
-function calEvents(place,from,to){const st=calState(place),f=st.f,P=CAL_P[place],on=k=>P.kinds.includes(k)&&f.kinds.includes(k);const ev=[];
+function calEvents(place,from,to){const st=calState(place),f=st.f,P=CAL_P[place],on=k=>P.kinds.includes(k)&&f.kinds.includes(k)&&calGrpOk(st,k);const ev=[];
   if(P.kinds.includes('due')){calReps(st).forEach(r=>{const t=tR(r),open=OPEN.has(r.status);
     if(!t.payOnly&&r.due>=from&&r.due<=to){if(open&&on('due')&&(!f.over||r.overdue))ev.push({k:'due',date:r.due,r,over:r.overdue});if(!open&&on('done')&&!f.over)ev.push({k:'done',date:r.due,r})}
     if(on('pay')&&feat('taxpay')&&t.sum&&r.sum>0&&r.paid<r.sum&&r.payDue>=from&&r.payDue<=to&&(!f.over||r.payOverdue))ev.push({k:'pay',date:r.payDue,r,over:r.payOverdue})});
@@ -79,8 +86,8 @@ function calEvents(place,from,to){const st=calState(place),f=st.f,P=CAL_P[place]
   return ev}
 // Просроченное до начала периода — только у среза, в который входит сегодня
 function calOverdue(place,from){const st=calState(place),f=st.f,P=CAL_P[place],ev=[];
-  if(P.kinds.includes('due'))calReps(st).forEach(r=>{if(r.overdue&&r.due<from&&f.kinds.includes('due'))ev.push({k:'due',date:r.due,r,over:true});if(r.payOverdue&&r.payDue<from&&f.kinds.includes('pay')&&feat('taxpay'))ev.push({k:'pay',date:r.payDue,r,over:true})});
-  if(P.kinds.includes('task')&&f.kinds.includes('task'))calTasks(place,st).forEach(t=>{if(taskOver(t)&&(t.kind==='month'?lastDay(ym(t.date))<from:t.date<from))ev.push({k:'task',date:t.date,t,over:true})});
+  if(P.kinds.includes('due'))calReps(st).forEach(r=>{if(r.overdue&&r.due<from&&f.kinds.includes('due')&&calGrpOk(st,'due'))ev.push({k:'due',date:r.due,r,over:true});if(r.payOverdue&&r.payDue<from&&f.kinds.includes('pay')&&calGrpOk(st,'pay')&&feat('taxpay'))ev.push({k:'pay',date:r.payDue,r,over:true})});
+  if(P.kinds.includes('task')&&f.kinds.includes('task')&&calGrpOk(st,'task'))calTasks(place,st).forEach(t=>{if(taskOver(t)&&(t.kind==='month'?lastDay(ym(t.date))<from:t.date<from))ev.push({k:'task',date:t.date,t,over:true})});
   return ev}
 const calByDay=ev=>{const m={};ev.forEach(e=>{if(e.month)return;(m[e.date]=m[e.date]||[]).push(e)});return m};
 function calCounts(list){const c={};list.forEach(e=>{const k=e.over&&(e.k==='due'||e.k==='pay'||e.k==='task')?e.k+'!':e.k;c[k]=(c[k]||0)+1});return c}
@@ -98,22 +105,25 @@ function calRender(body,place){const st=calState(place);const mob=isMobile();
   else{const m=ym(a);from=m+'-01';to=lastDay(m);title=ymLabel(m).replace(/^./,c=>c.toUpperCase())}
   const split=!!st.sel&&(view==='month'||view==='week');
   if(!split)st.full=false;
+  // Без выбранного дня на «Главной» сбоку — «Сегодня и просроченное» (вопрос 2 А); «Весь календарь» его убирает до «Сбросить»
+  const homeDef=place==='home'&&!st.sel&&view==='month'&&!mob&&!st.noDef;
   const nf=calFDef(place)?0:1;
-  const head=`<div class="calhead cal-tb"><button class="icon-btn raised" data-cm="-1" aria-label="Назад">${ic('left')}</button><h3>${esc(title)}</h3><button class="icon-btn raised" data-cm="1" aria-label="Вперёд">${ic('right')}</button><button class="btn sm ghost" data-cm="0">Сегодня</button>
+  const head=`<div class="calhead cal-tb"><button class="icon-btn raised" data-cm="-1" aria-label="Назад">${ic('left')}</button><h3>${esc(title)}</h3><button class="icon-btn raised" data-cm="1" aria-label="Вперёд">${ic('right')}</button><button class="btn sm ghost" data-cm="0">Сегодня</button>${split||homeDef?`<button class="btn sm cal-back" data-cx title="Закрыть срез и показать весь календарь">${ic('calendar','sm')}Весь календарь</button>`:''}
     <div class="grow" style="flex:1"></div><div class="seg" role="radiogroup" aria-label="Вид календаря">${CAL_VIEWS.map(([k,l])=>`<button type="button" role="radio" aria-checked="${view===k}" class="${view===k?'on':''}" data-cv="${k}">${l}</button>`).join('')}</div>
-    <button class="btn sm ${nf?'':'ghost'}" data-cf aria-haspopup="dialog">${ic('filter','sm')}Фильтры${nf?' · есть':''}</button></div>${calChips(place)}`;
+    <button class="btn sm ${nf?'':'ghost'}" data-cf aria-haspopup="dialog">${ic('filter','sm')}Фильтры${nf?' · есть':''}</button></div>${calMiniHtml(place)}${calChips(place)}`;
   let cal='',side='';
   if(view==='month')cal=calMonthHtml(place,from,to,split,mob);
   else if(view==='week')cal=calWeekHtml(place,from,to,split,mob);
   else if(view==='day')side=calSliceHtml(place,{from:a,to:a},false);
   else cal=calListHtml(place,from,to);
-  // Без выбранного дня на «Главной» сбоку — «Сегодня и просроченное» (решение по плану, вопрос 2 А)
-  const homeDef=place==='home'&&!st.sel&&view==='month'&&!mob;
   if(split||homeDef)side=calSliceHtml(place,st.sel||{from:TODAY,to:TODAY,def:true},!homeDef);
   const hint=place==='rep'?`<div class="hint">Сроки уже сдвинуты по производственному календарю КР</div>`:'';
   body.innerHTML=`<div class="calw" data-place="${place}">${head}<div class="cal-body ${split?'split':''} ${split&&st.full&&!mob?'sfull':''} ${homeDef?'home-def':''} v-${view}">${cal?`<div class="cal-main">${cal}</div>`:''}${side?`<div class="cal-side" id="cal-side-${place}">${side}</div>`:''}</div>${hint}</div>`;
   calMount(body,place,{from,to});
 }
+function calMiniHtml(place){const st=calState(place),init=calIsInit(place);
+  const grp=place==='home'?`<div class="seg cal-grp" role="radiogroup" aria-label="Что показывать">${[['all','Все'],feat('tasks')?['task','Задачи']:null,['rep','Отчёты']].filter(Boolean).map(([k,l])=>`<button type="button" role="radio" aria-checked="${st.grp===k}" class="${st.grp===k?'on':''}" data-cg="${k}">${l}</button>`).join('')}</div>`:'';
+  return `<div class="cal-mini">${grp}<button type="button" class="btn sm cal-holb" data-chol aria-pressed="${st.hol}" title="${st.hol?'Скрыть':'Показать'} праздники и перенесённые рабочие дни по производственному календарю КР"><i class="cdot ${st.hol?'red':'faint'}"></i>Праздники</button><span class="grow"></span><button type="button" class="btn sm cal-reset" data-creset ${init?'disabled title="Уже первоначальный вид"':'title="Вернуть первоначальный вид: месяц, без среза и фильтров"'}>${ic('refresh','sm')}Сбросить</button></div>`}
 function calChips(place){const st=calState(place),f=st.f,P=CAL_P[place];if(calFDef(place))return '';const ch=[];
   const off=P.on.filter(k=>!f.kinds.includes(k)),add=f.kinds.filter(k=>!P.on.includes(k));
   if(off.length)ch.push('Скрыто: '+off.map(k=>CAL_K[k].label.toLowerCase()).join(', '));if(add.length)ch.push('Показаны: '+add.map(k=>CAL_K[k].label.toLowerCase()).join(', '));
@@ -129,8 +139,8 @@ function calMonthHtml(place,from,to,split,mob){const st=calState(place);const m=
   const compact=split||mob;
   let cells='';for(let w=0;w<weeks;w++){const ws=addDays(start,7*w);
     cells+=`<button class="cweek" data-wk="${ws}" title="Срез за неделю ${calIsoWeek(ws)}" aria-label="Неделя ${calIsoWeek(ws)}">${calIsoWeek(ws)}</button>`;
-    for(let i=0;i<7;i++){const d=addDays(ws,i);const inM=d.slice(0,7)===m;const list=by[d]||[];const hol=holidayName(d);const sel=st.sel&&d>=st.sel.from&&d<=st.sel.to;
-      cells+=`<button class="cday ${isWorking(d)?'':'off'} ${inM||weeks===1?'':'other'} ${d===TODAY?'today':''} ${sel?'sel':''}" data-day="${d}" aria-pressed="${!!sel}" aria-label="${fmtD(d)}: событий ${list.length}"><span class="dn"><span>${+d.slice(8)}</span>${!isWorking(d)&&inM&&!compact?'<span class="faint" style="font-weight:450;font-size:11px">вых.</span>':''}</span>${hol&&inM&&!compact?`<span class="hol" title="${esc(hol)}">${esc(hol)}</span>`:''}<span class="cnts">${calPills(list,compact)}</span></button>`}}
+    for(let i=0;i<7;i++){const d=addDays(ws,i);const inM=d.slice(0,7)===m;const list=by[d]||[];const hol=st.hol&&holidayName(d);const wsat=st.hol&&WORK_SAT.has(d);const sel=st.sel&&d>=st.sel.from&&d<=st.sel.to;
+      cells+=`<button class="cday ${isWorking(d)?'':'off'} ${hol?'hol-d':''} ${wsat?'wsat':''} ${inM||weeks===1?'':'other'} ${d===TODAY?'today':''} ${sel?'sel':''}" data-day="${d}" aria-pressed="${!!sel}" ${hol||wsat?`title="${esc(hol||'Перенесённый рабочий день')}"`:''} aria-label="${fmtD(d)}${hol?', '+esc(hol):''}: событий ${list.length}"><span class="dn"><span>${+d.slice(8)}</span>${wsat?'<span class="hol-w">раб.</span>':!isWorking(d)&&inM&&!compact?'<span class="faint" style="font-weight:450;font-size:11px">вых.</span>':''}</span>${hol&&inM&&!compact?`<span class="hol" title="${esc(hol)}">${esc(hol)}</span>`:''}<span class="cnts">${calPills(list,compact)}</span></button>`}}
   const strip=mon.length?`<button class="cal-strip" data-mon="${m}">${ic('task','sm')}<b>В течение месяца:</b> ${calPills(mon,false)}</button>`:'';
   return `${strip}<div class="cal cal-m ${compact?'compact':''}"><div class="dow"></div>${DOW_S.map(d=>`<div class="dow">${d}</div>`).join('')}${cells}</div>${weeks===1?'<div class="hint">Листайте полосу пальцем влево и вправо — соседняя неделя.</div>':''}${!st.sel&&place!=='home'?'<div class="hint">Нажмите на день, чтобы увидеть его срез: что сдать, оплатить и выполнить.</div>':''}`}
 // Неделя: семь столбцов; отчёты сгруппированы по виду («ЕН · 14»), задачи и повторы — по одной строке
@@ -142,22 +152,22 @@ function calChip(x){const K=CAL_K[x.k];const col=x.over?'red':K.color;
   return `<button class="cchip ${col}" data-task="${x.t.id}">${ic(x.k==='tdone'?'ok':'task','sm')}<span>${tsIc(x.t)}${esc(x.t.title)}</span></button>`}
 function calWeekHtml(place,from,to,split,mob){const st=calState(place);const ev=calEvents(place,from,to);const by=calByDay(ev);const mon=ev.filter(e=>e.month);
   const strip=mon.length?`<button class="cal-strip" data-mon="${ym(from)}">${ic('task','sm')}<b>В течение месяца:</b> ${calPills(mon,false)}</button>`:'';
-  let cols='';for(let i=0;i<7;i++){const d=addDays(from,i);const list=by[d]||[];const sel=st.sel&&d>=st.sel.from&&d<=st.sel.to;const x=D(d);const hol=holidayName(d);
+  let cols='';for(let i=0;i<7;i++){const d=addDays(from,i);const list=by[d]||[];const sel=st.sel&&d>=st.sel.from&&d<=st.sel.to;const x=D(d);const hol=st.hol&&holidayName(d);const ws=st.hol&&WORK_SAT.has(d);
     const rows=calGroupRows(list);const lim=split?3:8;
-    cols+=`<div class="cwd ${isWorking(d)?'':'off'} ${d===TODAY?'today':''} ${sel?'sel':''}"><button class="cwd-h" data-day="${d}" aria-pressed="${!!sel}"><span>${DOW_S[i]}</span><b>${x.getUTCDate()}</b>${hol?`<span class="hol">${esc(hol)}</span>`:''}</button><div class="cwd-l">${rows.slice(0,lim).map(calChip).join('')}${rows.length>lim?`<button class="linkbtn" data-day="${d}">ещё ${rows.length-lim}</button>`:''}${!rows.length?'<span class="faint cwd-e">—</span>':''}</div></div>`}
+    cols+=`<div class="cwd ${isWorking(d)?'':'off'} ${hol?'hol-d':''} ${d===TODAY?'today':''} ${sel?'sel':''}"><button class="cwd-h" data-day="${d}" aria-pressed="${!!sel}"><span>${DOW_S[i]}</span><b>${x.getUTCDate()}</b>${hol?`<span class="hol">${esc(hol)}</span>`:ws?'<span class="hol-w">рабочий день</span>':''}</button><div class="cwd-l">${rows.slice(0,lim).map(calChip).join('')}${rows.length>lim?`<button class="linkbtn" data-day="${d}">ещё ${rows.length-lim}</button>`:''}${!rows.length?'<span class="faint cwd-e">—</span>':''}</div></div>`}
   return `${strip}<div class="cal-w ${split?'compact':''}">${cols}</div>`}
 // Список: события по дням подряд за месяц, только дни, где что-то есть
-function calListHtml(place,from,to){const ev=calEvents(place,from,to);const by=calByDay(ev);const days=Object.keys(by).sort();const mon=ev.filter(e=>e.month);
+function calListHtml(place,from,to){const st=calState(place);const ev=calEvents(place,from,to);const by=calByDay(ev);const days=Object.keys(by).sort();const mon=ev.filter(e=>e.month);
   const strip=mon.length?`<button class="cal-strip" data-mon="${ym(from)}">${ic('task','sm')}<b>В течение месяца:</b> ${calPills(mon,false)}</button>`:'';
   if(!days.length)return strip+'<div class="muted" style="padding:12px 2px">В этом месяце событий нет.</div>';
-  return strip+`<div class="cal-list">${days.map(d=>`<div class="cal-ld ${d===TODAY?'today':''}"><button class="cal-ldh" data-day="${d}"><b>${+d.slice(8)}</b><span>${DOW_S[(D(d).getUTCDay()+6)%7]}${holidayName(d)?' · '+esc(holidayName(d)):''}</span></button><div class="cal-ldl">${calGroupRows(by[d]).map(calChip).join('')}</div></div>`).join('')}</div>`}
+  return strip+`<div class="cal-list">${days.map(d=>`<div class="cal-ld ${d===TODAY?'today':''}"><button class="cal-ldh" data-day="${d}"><b>${+d.slice(8)}</b><span>${DOW_S[(D(d).getUTCDay()+6)%7]}${st.hol&&holidayName(d)?' · <span class="red">'+esc(holidayName(d))+'</span>':''}</span></button><div class="cal-ldl">${calGroupRows(by[d]).map(calChip).join('')}</div></div>`).join('')}</div>`}
 
 /* ── Срез дня, недели или месяца ── */
 function calSliceHtml(place,sel,closable){const {from,to}=sel;const st=calState(place);
   const ev=calEvents(place,from,to);const withToday=from<=TODAY&&TODAY<=to;const ov=withToday?calOverdue(place,from):[];
   const lbl=sel.def?'Сегодня и просроченное':calRangeLabel(from,to);
   const quick=`<div class="seg cal-q" role="group" aria-label="Быстрый срез">${[['d','Сегодня'],['w','Эта неделя'],['m','Этот месяц']].map(([k,l])=>{const r=calQuick(k);const on=!sel.def&&r.from===from&&r.to===to||sel.def&&k==='d';return `<button type="button" class="${on?'on':''}" data-cq="${k}">${l}</button>`}).join('')}</div>`;
-  const hol=from===to&&holidayName(from)?` · <span class="red">${esc(holidayName(from))}</span>`:'';
+  const hol=st.hol&&from===to&&holidayName(from)?` · <span class="red">${esc(holidayName(from))}</span>`:'';
   const total=ev.length+ov.length;
   let h=`<div class="cal-sh"><div class="grow" style="min-width:0"><h3>${esc(lbl)}${hol}</h3><div class="muted sm">${total?`${total} ${plural(total,'событие','события','событий')}`:'Событий нет'}</div></div>${closable&&place!=='home'&&!isMobile()?`<button class="icon-btn" data-cfull aria-pressed="${!!st.full}" aria-label="${st.full?'Свернуть срез':'На весь экран'}" title="${st.full?'Свернуть срез: снова показать календарь':'На весь экран: таблица среза во всю ширину'}">${ic(st.full?'minimize':'maximize')}</button>`:''}${closable?`<button class="icon-btn" data-cx aria-label="Закрыть срез" title="Закрыть срез">${ic('x')}</button>`:''}</div>${quick}`;
   const canAdd=feat('tasks')&&can('tasksCreate')&&from===to&&place!=='rep';
@@ -213,8 +223,11 @@ function calMount(body,place,{from,to}){const st=calState(place);const rer=()=>r
       if(v==='day')st.sel=null;rer();return}
     if(b=e.target.closest('[data-cv]')){st.view=b.dataset.cv;if(st.view==='day'&&st.sel)st.anchor=st.sel.from;if(st.view==='day'||st.view==='list')st.sel=null;calSave(place,st);rer();return}
     if(b=e.target.closest('[data-cf]')){calFilterPop(b,place);return}
-    if(b=e.target.closest('[data-cfr]')){st.f=Object.assign(st.f,{kinds:CAL_P[place].on.slice(),who:'all',emp:'',cp:'',rt:'',cat:'',over:false});calSave(place,st);rer();return}
-    if(b=e.target.closest('[data-cx]')){st.sel=null;st.full=false;rer();return}
+    if(b=e.target.closest('[data-cfr]')){st.f=Object.assign(st.f,calFReset(place));calSave(place,st);rer();return}
+    if(b=e.target.closest('[data-cg]')){st.grp=b.dataset.cg;calSave(place,st);rer();return}
+    if(b=e.target.closest('[data-chol]')){st.hol=!st.hol;calSave(place,st);rer();return}
+    if(b=e.target.closest('[data-creset]')){Object.assign(st,{view:'month',anchor:TODAY,sel:null,full:false,noDef:false,grp:'all',hol:true});st.f=Object.assign(st.f,calFReset(place));calSave(place,st);rer();toast('Календарь в первоначальном виде');return}
+    if(b=e.target.closest('[data-cx]')){if(!st.sel&&place==='home')st.noDef=true;st.sel=null;st.full=false;rer();return}
     if(b=e.target.closest('[data-cfull]')){st.full=!st.full;rer();return}
     if(b=e.target.closest('[data-cq]')){if(st.view==='day'&&b.dataset.cq==='d'){st.anchor=TODAY;rer();return}const r=calQuick(b.dataset.cq);st.sel=r;st.anchor=r.from;if(st.view==='day'||st.view==='list')st.view='month';rer();return}
     if(b=e.target.closest('[data-cadd]')){taskDlg(null,{date:b.dataset.cadd});return}
@@ -271,4 +284,46 @@ function calFilterPop(anchor,place){const st=calState(place),f=st.f,P=CAL_P[plac
     const read=()=>{f.kinds=P.kinds.filter(k=>$(`[data-fk="${k}"]`,el).checked);['who','emp','cp','rt','cat'].forEach(k=>{const x=$('#cf-'+k,el);if(x)f[k]=x.value});f.over=$('#cf-over',el).checked;calSave(place,st);renderPage()};
     el.addEventListener('change',()=>{read();const a=$('[data-cf]');if(a&&POP===el)POP_ANCHOR=a});
     $('#cf-ok',el).onclick=()=>closePop();
-    $('#cf-reset',el).onclick=()=>{st.f=Object.assign(st.f,{kinds:P.on.slice(),who:'all',emp:'',cp:'',rt:'',cat:'',over:false});calSave(place,st);closePop();renderPage()}}})}
+    $('#cf-reset',el).onclick=()=>{st.f=Object.assign(st.f,calFReset(place));calSave(place,st);closePop();renderPage()}}})}
+
+/* ── «Статистика» на «Главной» (замечания 29.11.2026) ── */
+// Период: выбранный в календаре день, неделя или месяц; без выбора — то, что календарь сейчас показывает
+function calPeriod(place){const st=calState(place);if(st.sel)return {from:st.sel.from,to:st.sel.to,sel:true};const a=st.anchor;
+  if(st.view==='week'){const f=calWeekStart(a);return {from:f,to:addDays(f,6)}}
+  if(st.view==='day')return {from:a,to:a};const m=ym(a);return {from:m+'-01',to:lastDay(m)}}
+const CAL_RST=['К сдаче','В работе','Требует исправления','Ждёт подтверждения','Сдан','Подтверждено'];
+const CAL_TST=['К выполнению','В работе','На доработке','На подтверждении','Выполнена','Подтверждена','Не выполнена'];
+const calTDone=t=>['На подтверждении','Выполнена','Подтверждена'].includes(t.status);
+// Те же отчёты и задачи, что видит календарь: права (visReports, taskScope), «Фильтры» и мини-кнопки; отчёты — по сроку сдачи, задачи «На месяц» — по месяцу
+function calStatData(place){const st=calState(place),p=calPeriod(place);
+  const reps=st.grp==='task'?null:calReps(st).filter(r=>!tR(r).payOnly&&r.due>=p.from&&r.due<=p.to);
+  const tasks=st.grp==='rep'||!feat('tasks')?null:calTasks(place,st).filter(t=>t.kind==='month'?ym(t.date)>=ym(p.from)&&ym(t.date)<=ym(p.to):t.date>=p.from&&t.date<=p.to);
+  return {p,reps,tasks}}
+function calStatPart(key,title,list,ord,stm,over){
+  const c={};list.forEach(x=>c[x.status]=(c[x.status]||0)+1);const keys=ord.filter(s=>c[s]);
+  const head=`<div class="st-h"><b>${title}</b><span class="pill sm">${list.length}</span>${over?`<span class="pill sm red">${ic('alert')}просрочено ${over}</span>`:''}</div>`;
+  if(!list.length)return head+'<div class="muted sm">За этот период нет.</div>';
+  return head+`<div class="st-bar" role="img" aria-label="${esc(keys.map(s=>s+' '+c[s]).join(', '))}">${keys.map(s=>`<i class="sb-${(stm[s]||['faint'])[0]}" style="flex:${c[s]}" title="${esc(s)}: ${c[s]}"></i>`).join('')}</div>
+    <div class="st-chips">${keys.map(s=>`<button type="button" class="st-chip" data-stl="${key}" data-sts="${esc(s)}" title="Открыть списком"><i class="cdot ${(stm[s]||['faint'])[0]}"></i><span>${esc(s)}</span><b>${c[s]}</b></button>`).join('')}</div>`}
+function calStatsHtml(place){const st=calState(place);const {p,reps,tasks}=calStatData(place);
+  const lbl=calRangeLabel(p.from,p.to);const flt=!calFDef(place)||st.grp!=='all';
+  let h=`<h3>Статистика<span class="grow"></span><span class="st-per">${esc(lbl)}</span></h3>
+    <div class="muted sm st-note">${p.sel?'По выбранному в календаре.':'По тому, что показывает календарь; нажмите на день, чтобы увидеть его.'}${flt?' С учётом фильтров календаря.':''}</div>`;
+  if(reps)h+=`<div class="st-part">${calStatPart('rep','Отчёты по статусам',reps,CAL_RST,ST,reps.filter(r=>r.overdue).length)}</div>`;
+  if(tasks)h+=`<div class="st-part">${calStatPart('task','Задачи по статусам',tasks,CAL_TST,TST,tasks.filter(taskOver).length)}</div>`;
+  // По сотрудникам — только тем, кто видит чужое: отчёты — с областью «Все», задачи — с правом «Видеть задачи всех»
+  const seeR=!!reps&&seeAll('reports'),seeT=!!tasks&&can('tasksAll');
+  if(seeR||seeT){const ids=[...new Set([...(seeR?reps.map(r=>r.resp):[]),...(seeT?tasks.map(t=>t.exec):[])].filter(Boolean))].sort((a,b)=>(empName(a)||'').localeCompare(empName(b)||'','ru'));
+    if(ids.length){const n=(v,cls)=>v?`<td class="tnum ${cls||''}">${v}</td>`:'<td class="tnum faint">—</td>';
+      h+=`<div class="st-part"><div class="st-h"><b>По сотрудникам</b><span class="muted sm">нажмите на строку — календарь покажет только этого сотрудника</span></div><div class="st-tw"><table class="st-emp"><thead><tr><th rowspan="2">Сотрудник</th>${seeR?'<th colspan="3">Отчёты</th>':''}${seeT?'<th colspan="3">Задачи</th>':''}</tr><tr>${seeR?'<th>всего</th><th>сдано</th><th>просроч.</th>':''}${seeT?'<th>всего</th><th>выполн.</th><th>просроч.</th>':''}</tr></thead><tbody>${ids.map(id=>{
+        const rr=seeR?reps.filter(r=>r.resp===id):[],tt=seeT?tasks.filter(t=>t.exec===id):[];
+        return `<tr data-semp="${id}" tabindex="0" class="${st.f.emp===id?'on':''}" aria-pressed="${st.f.emp===id}"><td>${esc(empName(id)||'—')}</td>${seeR?n(rr.length)+n(rr.filter(r=>!OPEN.has(r.status)).length,'green')+n(rr.filter(r=>r.overdue).length,'red'):''}${seeT?n(tt.length)+n(tt.filter(calTDone).length,'green')+n(tt.filter(taskOver).length,'red'):''}</tr>`}).join('')}</tbody></table></div></div>`}}
+  if(!reps&&!tasks)h+='<div class="muted sm">Нечего считать: включите «Все» над календарём.</div>';
+  return h}
+function calStatsRender(el,place){if(!el)return;const st=calState(place);el.innerHTML=calStatsHtml(place);
+  el.onclick=e=>{let b;const p=calPeriod(place);
+    if(b=e.target.closest('[data-stl]')){const s=b.dataset.sts;
+      if(b.dataset.stl==='rep')return go('reports','all',{status:{type:'enum',vals:[s]},due:{type:'date',from:p.from,to:p.to}});
+      return go('tasks',can('tasksAll')?'all':'mine',{status:{type:'enum',vals:[s]},date:{type:'date',from:p.from,to:p.to}})}
+    if(b=e.target.closest('[data-semp]')){const id=b.dataset.semp;if(st.f.emp===id)st.f.emp='';else{st.f.emp=id;st.f.who='all'}calSave(place,st);renderPage();return}};
+  el.onkeydown=e=>{if(e.key==='Enter'&&e.target.matches('[data-semp]'))e.target.click()}}
