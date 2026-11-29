@@ -22,7 +22,7 @@ function renderSide(){
   h+=demoBox()+`</div>`;
   $('#side').innerHTML=h;
 }
-const PROTO_VER='v177 · 29.11.2026';
+const PROTO_VER='v178 · 29.11.2026';
 // В демо-режиме — только «Войти как» (без администратора платформы) и «Очистить рабочие данные»
 function demoBox(){if(DEMO.on)return `<div class="demo"><div class="row" style="gap:6px"><b>${LE('land.demo.box')}</b></div><label for="demo-user">Войти как:</label>${sel('demo-user',EMP.filter(e=>e.active).map(e=>[e.id,`${e.short} — ${ROLES.find(r=>r.id===e.role).name}`]),S.me)}<div class="demo-db"><button type="button" class="linkbtn" data-db="clear">Очистить рабочие данные</button></div><span>${LE('land.demo.box.sub')}</span></div>`;
   return `<div class="demo"><div class="row" style="gap:6px"><b>Прототип ${PROTO_VER}</b></div><label>Данные:</label>${sel('demo-data-x',[['demo','Демо-данные'],['empty','Пустая организация']],DATA_MODE,'data-demo-data aria-label="Данные макета"')}<label for="demo-user">Войти как:</label>${sel('demo-user',[...EMP.filter(e=>e.active).map(e=>[e.id,`${e.short} — ${ROLES.find(r=>r.id===e.role).name}`]),['admin','Администратор платформы']],S.me)}<button type="button" class="linkbtn" data-demo-fail style="align-self:flex-start">Показать ошибку загрузки списка</button><label>Данные прототипа:</label><div class="demo-db"><button type="button" class="linkbtn" data-db="export">Экспорт TemDB.json</button><button type="button" class="linkbtn" data-db="load">Загрузить TemDB.json</button><button type="button" class="linkbtn" data-db="clear">Очистить рабочие данные</button><button type="button" class="linkbtn" data-db="ref">Экспорт refDB.json</button><button type="button" class="linkbtn" data-db="gked">Экспорт gkedDB.json</button></div><span>${DATA_MODE==='empty'?'Организация как сразу после регистрации.':'Демо-данные из demoDB.json.'} Все изменения сохраняются в этом браузере (TemDB). Файлы данных: ${DBSRC.demo.from}.</span></div>`}
@@ -65,13 +65,14 @@ function renderPage(fresh){
   if(!pane.dataset.fabw){pane.dataset.fabw='1';let y0=0;pane.addEventListener('scroll',()=>{const y=pane.scrollTop,f=$('#fab');if(!f)return;if(Math.abs(y-y0)<8)return;f.classList.toggle('away',isMobile()&&y>y0&&y>120);y0=y},{passive:true})}
   m.render($('#mbody'),S.tab,fresh);
   plMob(m);
-  {const sb=$('#stat-btn');if(!sb.firstChild)sb.innerHTML=ic('chart');const has=!!$('#mbody .plates');sb.hidden=!has||isMobile();const k='stats.'+m.id;const off=()=>store.get(k,'off')==='off';const ap=()=>{page.classList.toggle('nostats',off());sb.classList.toggle('on',!off());sb.setAttribute('aria-pressed',String(!off()));sb.title=off()?'Показать статистику':'Скрыть статистику'};ap();sb.onclick=()=>{store.set(k,off()?'on':'off');ap();fitTabs();ckHit('stats')}}
+  {const sb=$('#stat-btn');if(!sb.firstChild)sb.innerHTML=ic('chart');const has=!!$('#mbody .plates');sb.hidden=!has||isMobile();const k='stats.'+m.id;const off=()=>store.get(k,'off')==='off';const ap=()=>{page.classList.toggle('nostats',off());sb.classList.toggle('on',!off());sb.setAttribute('aria-pressed',String(!off()));sb.title=off()?'Показать статистику':'Скрыть статистику'};ap();sb.onclick=()=>{store.set(k,off()?'on':'off');ap();fitTabs();gridFill();ckHit('stats')}}
   S.preset=null;
   pgDockInit();
   // п. 2: пустая строка над содержимым (вкладки ушли наверх, нет «Сегодня …», статистики и «+ Добавить») не занимает место
   {const tr=$('.tabrow',page);if(tr)tr.classList.toggle('tr-empty',!isMobile()&&!$('.tr-l',tr).childElementCount&&![...$('.tr-r',tr).children].some(x=>!x.hidden))}
   tbSearchSync();
   fitTabs();
+  gridFill();
   pane.scrollTop=keep;ckVisit();
   /* Верхняя панель (17.11.2026, «Меньше текста», ТЗ п. 9): короткое название модуля; вкладка подсвечена в строке вкладок и в панели не повторяется.
      Один «?» у названия: что здесь, что можно сделать и ссылки «Показать на экране», «Видео», «Вся инструкция» — вместо «ⓘ», значка видео и «?» справа */
@@ -120,6 +121,21 @@ function pgDock(){const D=PG_DOCK,mb=$('#mbody');if(!D||isMobile()||!mb)return;c
   const gt=host&&[...host.children].find(x=>x.classList.contains('gtools'));
   if(gt){const fresh=$$('.pg-dock',mb).filter(out);if(fresh.length){D.l.innerHTML='';fresh.forEach(x=>D.l.appendChild(x))}if(D.l.childElementCount)gt.prepend(D.l)}
   const to=bar||gt||D.tr;if(D.r.childElementCount&&to&&D.r.parentNode!==to)to.appendChild(D.r);if(gt)gtFit(gt)}
+/* Замечания 29.11.2026 к v177 (v178): на ПК таблица основного списка страницы тянется вниз почти до края рабочей области —
+   строка «1–25 из 30 · На странице» стоит у нижнего края, строки прокручиваются внутри таблицы; строк мало — внутри таблицы пусто.
+   Только вид «Таблица» и только если под списком нет другого содержимого; не меньше 320 px (выше — страница прокручивается). Телефон, «Карточки», «Доска» — без изменений */
+function gridFill(){const pane=$('#pane'),mb=$('#mbody'),pg=$('#page');if(!pane||!mb||!pg)return;
+  const kid=(h,c)=>[...h.children].find(x=>x.classList.contains(c));const hosts=$$('.grid',mb);
+  hosts.forEach(h=>[...h.children].forEach(s=>{if(s.dataset.fill){s.style.height=s.style.maxHeight=s.style.minHeight=s.style.justifyContent='';s.removeAttribute('data-fill')}}));pg.classList.remove('pg-fill');
+  if(isMobile())return;const host=hosts.find(h=>kid(h,'gtools'));if(!host||!['table','kanban'].includes(host.dataset.gv))return;
+  // таблица (на «Доске» — столбцы доски, длинный столбец прокручивается внутри), а если записей нет — блок «Здесь пока пусто» / «Ничего не найдено»
+  const gs=kid(host,'gscroll')||kid(host,'kan')||kid(host,'state');if(!gs||!gs.offsetHeight)return;const tb=!gs.classList.contains('state');
+  pg.classList.add('pg-fill');const pb=parseFloat(getComputedStyle(pg).paddingBottom)||0;
+  if(pg.getBoundingClientRect().bottom-pb-host.getBoundingClientRect().bottom>140){pg.classList.remove('pg-fill');return}
+  const h0=gs.offsetHeight,t=Math.floor(h0+pane.clientHeight-pg.offsetHeight);
+  // над списком так много, что страница всё равно прокручивается, — таблица прежней высоты
+  if(t<Math.max(320,tb?0:h0)){pg.classList.remove('pg-fill');return}
+  gs.dataset.fill='1';if(tb){gs.style.maxHeight='none';gs.style.height=t+'px'}else{gs.style.minHeight=t+'px';gs.style.justifyContent='center'}}
 // Панель над списком не помещается в ряд — сначала кнопки только значками (подпись — в подсказке), потом и вид списка значками, потом «+» без подписи
 function gtFit(gt){if(!gt||!gt.isConnected||isMobile())return;gt.classList.remove('gt-t1','gt-t2','gt-t3');
   const wr=()=>{const k=[...gt.children].filter(x=>x.offsetWidth&&!x.classList.contains('grow')).map(x=>x.getBoundingClientRect());return k.length>1&&Math.max(...k.map(r=>r.top))>=Math.min(...k.map(r=>r.bottom))-1};

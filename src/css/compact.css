@@ -193,3 +193,7 @@ input:disabled.sw{cursor:default}
   .pg-bar>.gdock-r .btn{min-height:32px}
   .kpi-bar.pg-bar>.hint{order:3;flex-basis:100%}
 }
+
+/* Замечания 29.11.2026 к v177 (v178): таблица до низа рабочей области (высоту считает gridFill в shell.js) */
+@media(min-width:768px){.page.pg-fill{padding-bottom:16px}}
+@media(min-width:768px){.kan[data-fill] .kan-col{max-height:100%}}

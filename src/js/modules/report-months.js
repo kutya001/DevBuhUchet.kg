@@ -138,5 +138,5 @@ function rmOvHtml(m,q){const ms=rmOvWin(m),set=new Set(ms),by={};
 function rmOvBind(body){const ov=$('.rm-ov',body);if(!ov)return;
   // выбранный месяц — в поле зрения, если таблица шире экрана (телефон)
   const fit=()=>{const w=$('.rm-ovw',ov),th=$('thead th.sel',ov),f=$('thead th',ov);if(w&&th&&f&&w.scrollWidth>w.clientWidth)w.scrollLeft=Math.max(0,th.offsetLeft-f.offsetWidth-th.offsetWidth*2)};fit();
-  ov.ontoggle=()=>{store.set('rm.ov',ov.open?'open':'closed');if(ov.open)fit()};
+  ov.ontoggle=()=>{store.set('rm.ov',ov.open?'open':'closed');if(ov.open)fit();gridFill()};
   ov.onclick=e=>{const b=e.target.closest('[data-rmo]');if(!b)return;S.rmM=b.dataset.rmo;const g=GS['rep-months'];if(g){g.filters=b.dataset.rmt?{type:{type:'enum',vals:[b.dataset.rmt]}}:{};g.page=0}renderPage()}}

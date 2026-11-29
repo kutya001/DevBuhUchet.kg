@@ -126,6 +126,7 @@ function grid(host,cfg){
     const sc2=host.querySelector('.gscroll');if(sc2&&keep){sc2.scrollTop=keep[0];sc2.scrollLeft=keep[1]}
     bind(vc,ac,pr,rows);
     if(typeof pgDock==='function'&&PG_DOCK)pgDock();
+    if(typeof gridFill==='function'&&host.closest('#mbody'))gridFill();
     if(cfg.after)cfg.after(host,view);
   }
   function skel(){return `<div class="gscroll" style="padding:14px;display:flex;flex-direction:column;gap:14px">${Array.from({length:6},(_,i)=>`<div style="display:flex;gap:16px">${[30,18,14,16,12].map(w=>`<div class="skel" style="width:${w+(i*7)%9}%"></div>`).join('')}</div>`).join('')}</div>`}
