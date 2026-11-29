@@ -28,9 +28,10 @@
   .topbar .tb-mobile{display:inline-grid}
   .topbar.searching .search{display:block}
   .topbar.searching #q-open{display:none}
-  .tb-tabs{flex:1 1 0;min-width:0;display:flex;align-items:center}
+  /* v179: вкладки по центру верхней панели (сдвиг до её середины — tabsCenter в shell.js) */
+  .tb-tabs{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center}
   .topbar .tb-title{flex:none;max-width:220px}
-  .tb-tabs .tabs{flex:1 1 auto;min-width:0;margin:0;padding:2px;gap:4px}
+  .tb-tabs .tabs{flex:0 1 auto;min-width:0;max-width:100%;margin:0;padding:2px;gap:4px;position:relative}
   .tb-tabs .tabs>:first-child{margin-left:0}
   .tb-tabs .tab{padding:5px 11px;font-size:12.5px;gap:6px}
   .tb-tabs .tab:hover{transform:none}
