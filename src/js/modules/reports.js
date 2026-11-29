@@ -132,20 +132,8 @@ function renderMatrix(body){
     if(x.checked){assignTypes(c,[t.id]);toast(`${t.short} назначен: ${c.name}`);refreshAll()}
     else{x.checked=true;unassignDlg(c,[t.id])}};
 }
-function renderCalendar(body){
-  if(!S.cal)S.cal=ym(TODAY);const m=S.cal;const[y,mo]=m.split('-').map(Number);
-  const first=mkDate(y,mo,1);const wd=(D(first).getUTCDay()+6)%7;const start=addDays(first,-wd);
-  const vr=visReports().filter(r=>r.status!=='Не требуется');
-  const byDue={};vr.forEach(r=>{(byDue[r.due]=byDue[r.due]||[]).push(r)});
-  const byPay={};if(feat('taxpay'))vr.forEach(r=>{if(tR(r).sum&&r.sum>0&&r.paid<r.sum){(byPay[r.payDue]=byPay[r.payDue]||[]).push(r)}});
-  let cells='';for(let i=0;i<42;i++){const d=addDays(start,i);const inM=d.slice(0,7)===m;const list=byDue[d]||[];const todo=list.filter(r=>OPEN.has(r.status)&&!tR(r).payOnly).length;const done=list.length-todo;const pay=(byPay[d]||[]).length;const hol=holidayName(d);
-    cells+=`<button class="cday ${isWorking(d)?'':'off'} ${inM?'':'other'} ${d===TODAY?'today':''} ${S.calSel===d?'sel':''}" data-day="${d}" aria-label="${fmtD(d)}: ${list.length} отчётов"><span class="dn"><span>${+d.slice(8)}</span>${!isWorking(d)&&inM?'<span class="faint" style="font-weight:450;font-size:11px">вых.</span>':''}</span>${hol&&inM?`<span class="hol" title="${esc(hol)}">${esc(hol)}</span>`:''}<span class="cnts">${todo?`<span class="pill sm ${d<TODAY?'red':'yellow'}">${ic('send')}${todo} к сдаче</span>`:''}${done?`<span class="pill sm green">${ic('check')}${done} сдано</span>`:''}${pay?`<span class="pill sm purple">${ic('coins')}${pay} оплат</span>`:''}</span></button>`}
-  body.innerHTML=`<div class="calhead"><button class="icon-btn raised" data-cm="-1" aria-label="Предыдущий месяц">${ic('left')}</button><h3>${ymLabel(m)}</h3><button class="icon-btn raised" data-cm="1" aria-label="Следующий месяц">${ic('right')}</button><button class="btn sm ghost" data-cm="0">Сегодня</button><div class="grow" style="flex:1"></div><span class="hint">Сроки уже сдвинуты по производственному календарю КР</span></div>
-  <div class="cal">${DOW_S.map(d=>`<div class="dow">${d}</div>`).join('')}${cells}</div>${S.calSel?`<div class="sec-h" style="margin-top:6px">Отчёты со сроком ${fmtD(S.calSel)}${holidayName(S.calSel)?' · '+esc(holidayName(S.calSel)):''}</div><div id="cal-grid"></div>`:'<div class="hint">Нажмите на день, чтобы открыть список отчётов на эту дату.</div>'}`;
-  body.onclick=e=>{let b;if(b=e.target.closest('[data-cm]')){const k=+b.dataset.cm;S.cal=k?addMonths(S.cal,k):ym(TODAY);renderPage();return}
-    if(b=e.target.closest('[data-day]')){S.calSel=S.calSel===b.dataset.day?null:b.dataset.day;renderPage();const g=$('#cal-grid');if(g)g.scrollIntoView({block:'nearest',behavior:'smooth'})}};
-  if(S.calSel)repGrid($('#cal-grid'),'rep-cal',()=>visReports().filter(r=>r.due===S.calSel||(feat('taxpay')&&r.payDue===S.calSel&&r.sum>0&&r.paid<r.sum)),{emptyTitle:'На эту дату отчётов нет'});
-}
+// Вкладка «Календарь» — общий календарь (доработки 29.11.2026): виды, фильтры, срез дня сбоку с той же таблицей отчётов
+function renderCalendar(body){return calRender(body,'rep')}
 
 /* ── Report actions ── */
 function reportActions(r){
