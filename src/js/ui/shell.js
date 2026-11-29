@@ -22,7 +22,7 @@ function renderSide(){
   h+=demoBox()+`</div>`;
   $('#side').innerHTML=h;
 }
-const PROTO_VER='v176 · 29.11.2026';
+const PROTO_VER='v177 · 29.11.2026';
 // В демо-режиме — только «Войти как» (без администратора платформы) и «Очистить рабочие данные»
 function demoBox(){if(DEMO.on)return `<div class="demo"><div class="row" style="gap:6px"><b>${LE('land.demo.box')}</b></div><label for="demo-user">Войти как:</label>${sel('demo-user',EMP.filter(e=>e.active).map(e=>[e.id,`${e.short} — ${ROLES.find(r=>r.id===e.role).name}`]),S.me)}<div class="demo-db"><button type="button" class="linkbtn" data-db="clear">Очистить рабочие данные</button></div><span>${LE('land.demo.box.sub')}</span></div>`;
   return `<div class="demo"><div class="row" style="gap:6px"><b>Прототип ${PROTO_VER}</b></div><label>Данные:</label>${sel('demo-data-x',[['demo','Демо-данные'],['empty','Пустая организация']],DATA_MODE,'data-demo-data aria-label="Данные макета"')}<label for="demo-user">Войти как:</label>${sel('demo-user',[...EMP.filter(e=>e.active).map(e=>[e.id,`${e.short} — ${ROLES.find(r=>r.id===e.role).name}`]),['admin','Администратор платформы']],S.me)}<button type="button" class="linkbtn" data-demo-fail style="align-self:flex-start">Показать ошибку загрузки списка</button><label>Данные прототипа:</label><div class="demo-db"><button type="button" class="linkbtn" data-db="export">Экспорт TemDB.json</button><button type="button" class="linkbtn" data-db="load">Загрузить TemDB.json</button><button type="button" class="linkbtn" data-db="clear">Очистить рабочие данные</button><button type="button" class="linkbtn" data-db="ref">Экспорт refDB.json</button><button type="button" class="linkbtn" data-db="gked">Экспорт gkedDB.json</button></div><span>${DATA_MODE==='empty'?'Организация как сразу после регистрации.':'Демо-данные из demoDB.json.'} Все изменения сохраняются в этом браузере (TemDB). Файлы данных: ${DBSRC.demo.from}.</span></div>`}
@@ -47,7 +47,7 @@ function closeSheet(pop){const was=$('#sheet').classList.contains('open');$('#sh
 function renderPage(fresh){
   const m=curMod();const tabs=modTabs(m);const page=$('#page');const pane=$('#pane');
   const keep=fresh?0:pane.scrollTop;
-  ACTIVE=[];closePop();
+  ACTIVE=[];closePop();PG_DOCK=null;// кнопки прежней страницы не переносятся на новую (см. pgDock)
   // Смена модуля или вкладки: содержимое проявляется за --t-base (плавность, 17.11.2026)
   if(fresh){page.classList.remove('pg-in');void page.offsetWidth;page.classList.add('pg-in')}
   // Все способы добавления — пункты меню «+ Добавить» (на ПК и телефоне); btn:true — отдельная кнопка на ПК (сейчас не используется)
@@ -56,7 +56,7 @@ function renderPage(fresh){
   const tabsH=tabs.length?`<div class="tabs" id="tabs" role="tablist">${tabs.map((t,ti)=>`${ti&&t.group&&t.group!==tabs[ti-1].group?`<span class="tab-sep" aria-hidden="true"></span>`:''}<a class="tab ${S.tab===t.id?'on':''}" role="tab" aria-selected="${S.tab===t.id}" href="#${m.id}.${t.id}" title="${esc(t.group?t.group+' · '+t.label:t.label)}">${ic(t.icon||'right')}<span class="lbl">${esc(t.label)}</span>${t.count!=null&&t.count!==''?`<span class="badge ${t.count?(t.red?'red':t.yellow?'yellow':''):''}">${t.count}</span>`:''}</a>`).join('')}</div>`:'';
   const tbt=$('#tb-tabs');if(tbt)tbt.innerHTML=isMobile()?'':tabsH;
   page.innerHTML=`<div class="tabrow"><span class="tr-l"></span>
-  ${isMobile()?tabsH:''}<div class="tr-r"><button type="button" class="icon-btn stat-btn" id="stat-btn" hidden aria-label="Статистика" title="Скрыть или показать статистику">${ic('chart')}</button>${btns.map((a,i)=>`<button class="btn add-x" data-addx="${i}" title="${esc(a.label)}">${ic(a.icon)}<span class="lbl">${esc(a.label)}</span>${a.beta?'<span class="pill yellow sm beta-p">Бета</span>':''}</button>`).join('')}${adds.length?`<button class="btn cta add-btn" id="add-btn" title="Добавить">${ic('plus')}<span class="lbl">Добавить</span>${adds.length>1?ic('down','sm'):''}</button>`:''}</div></div>${typeof subBanHtml==='function'?subBanHtml():''}<div id="mbody" style="display:flex;flex-direction:column;gap:14px;min-width:0"></div>`;
+  ${isMobile()?tabsH:''}<div class="tr-r">${btns.map((a,i)=>`<button class="btn add-x" data-addx="${i}" title="${esc(a.label)}">${ic(a.icon)}<span class="lbl">${esc(a.label)}</span>${a.beta?'<span class="pill yellow sm beta-p">Бета</span>':''}</button>`).join('')}${adds.length?`<button class="btn cta add-btn" id="add-btn" title="Добавить">${ic('plus')}<span class="lbl">Добавить</span>${adds.length>1?ic('down','sm'):''}</button>`:''}</div></div>${typeof subBanHtml==='function'?subBanHtml():''}<div id="mbody" style="display:flex;flex-direction:column;gap:14px;min-width:0"></div>`;
   const runAdd=b=>{if(adds.length===1)adds[0].run();else menu(b,adds.map(a=>a.sep?a:({label:a.label,icon:a.icon,run:a.run,badge:a.beta?'Бета':'',sub:a.sub||''})))};
   $$('[data-addx]',page).forEach(b=>b.onclick=()=>btns[+b.dataset.addx].run());
   const ab=$('#add-btn');if(ab)ab.onclick=()=>runAdd(ab);
@@ -65,8 +65,9 @@ function renderPage(fresh){
   if(!pane.dataset.fabw){pane.dataset.fabw='1';let y0=0;pane.addEventListener('scroll',()=>{const y=pane.scrollTop,f=$('#fab');if(!f)return;if(Math.abs(y-y0)<8)return;f.classList.toggle('away',isMobile()&&y>y0&&y>120);y0=y},{passive:true})}
   m.render($('#mbody'),S.tab,fresh);
   plMob(m);
-  {const sb=$('#stat-btn');const has=!!$('#mbody .plates');sb.hidden=!has||isMobile();const k='stats.'+m.id;const off=()=>store.get(k,'off')==='off';const ap=()=>{page.classList.toggle('nostats',off());sb.classList.toggle('on',!off());sb.setAttribute('aria-pressed',String(!off()));sb.title=off()?'Показать статистику':'Скрыть статистику'};ap();sb.onclick=()=>{store.set(k,off()?'on':'off');ap();fitTabs();ckHit('stats')}}
+  {const sb=$('#stat-btn');if(!sb.firstChild)sb.innerHTML=ic('chart');const has=!!$('#mbody .plates');sb.hidden=!has||isMobile();const k='stats.'+m.id;const off=()=>store.get(k,'off')==='off';const ap=()=>{page.classList.toggle('nostats',off());sb.classList.toggle('on',!off());sb.setAttribute('aria-pressed',String(!off()));sb.title=off()?'Показать статистику':'Скрыть статистику'};ap();sb.onclick=()=>{store.set(k,off()?'on':'off');ap();fitTabs();ckHit('stats')}}
   S.preset=null;
+  pgDockInit();
   // п. 2: пустая строка над содержимым (вкладки ушли наверх, нет «Сегодня …», статистики и «+ Добавить») не занимает место
   {const tr=$('.tabrow',page);if(tr)tr.classList.toggle('tr-empty',!isMobile()&&!$('.tr-l',tr).childElementCount&&![...$('.tr-r',tr).children].some(x=>!x.hidden))}
   tbSearchSync();
@@ -105,6 +106,24 @@ function tabsFitTop(t,over){const tb=$('#topbar');if(over())tb.classList.add('tb
   if(!hid.length){mb.parentNode.removeChild(mb);return}
   $$('.tab-sep',t).forEach(x=>{let n=x.nextElementSibling;while(n&&n.classList.contains('tab-ov'))n=n.nextElementSibling;if(!n||!n.matches('.tab:not(.tab-more)'))x.classList.add('tab-ov')});
   mb.onclick=()=>menu(mb,hid.map(x=>{const b=$('.badge',x);return {label:$('.lbl',x).textContent+(b&&b.textContent?' · '+b.textContent:''),icon:'right',run:()=>{location.hash=x.getAttribute('href').slice(1)}}}))}
+/* Замечания 29.11.2026 к v176 (v177): на ПК «+ Добавить» и соседние кнопки («Ввод из Excel») — в конце панели над первым списком страницы,
+   в одном ряду с «Таблица / Карточки / Доска», «Группировка», «Столбцы», «В Excel»; элементы .pg-dock над списком («Показать удалённые», период) — в её начале.
+   Своя строка инструментов модуля (.pg-bar: период «Показателей», шапка календаря) — кнопки в её конце, а не над списком.
+   Кнопки переносятся вместе с обработчиками; список или шапка перерисовались — возвращаются на место. Некуда — остаются строкой под панелью. Телефон — без изменений */
+let PG_DOCK=null;const PG_MO=typeof MutationObserver==='function'?new MutationObserver(()=>{if(PG_DOCK&&!PG_DOCK.r.isConnected)pgDock()}):null;
+function pgDockInit(){PG_DOCK=null;if(PG_MO)PG_MO.disconnect();const mb=$('#mbody');if(isMobile()||!mb)return;
+  const mk=c=>{const d=document.createElement('div');d.className='gdock '+c;return d};PG_DOCK={l:mk('gdock-l'),r:mk('gdock-r'),tr:$('#page .tabrow .tr-r')};
+  if(PG_DOCK.tr)[...PG_DOCK.tr.children].filter(x=>!x.hidden).forEach(x=>PG_DOCK.r.appendChild(x));
+  pgDock();if(PG_MO)PG_MO.observe(mb,{childList:true,subtree:true})}
+function pgDock(){const D=PG_DOCK,mb=$('#mbody');if(!D||isMobile()||!mb)return;const out=x=>!x.closest('.grid')&&!x.closest('.gdock');
+  const bar=$$('.pg-bar',mb).find(out);const host=bar?null:$$('.grid',mb).find(h=>[...h.children].some(x=>x.classList.contains('gtools')));
+  const gt=host&&[...host.children].find(x=>x.classList.contains('gtools'));
+  if(gt){const fresh=$$('.pg-dock',mb).filter(out);if(fresh.length){D.l.innerHTML='';fresh.forEach(x=>D.l.appendChild(x))}if(D.l.childElementCount)gt.prepend(D.l)}
+  const to=bar||gt||D.tr;if(D.r.childElementCount&&to&&D.r.parentNode!==to)to.appendChild(D.r);if(gt)gtFit(gt)}
+// Панель над списком не помещается в ряд — сначала кнопки только значками (подпись — в подсказке), потом и вид списка значками, потом «+» без подписи
+function gtFit(gt){if(!gt||!gt.isConnected||isMobile())return;gt.classList.remove('gt-t1','gt-t2','gt-t3');
+  const wr=()=>{const k=[...gt.children].filter(x=>x.offsetWidth&&!x.classList.contains('grow')).map(x=>x.getBoundingClientRect());return k.length>1&&Math.max(...k.map(r=>r.top))>=Math.min(...k.map(r=>r.bottom))-1};
+  if(wr())gt.classList.add('gt-t1');if(wr())gt.classList.add('gt-t2');if(wr())gt.classList.add('gt-t3')}
 // Поиск (п. 2): на ПК — кнопка-лупа после названия модуля; поле раскрывается по нажатию и остаётся открытым, пока в нём есть текст
 function tbSearchSync(){const tb=$('#topbar'),q=$('#q');if(!tb||!q)return;tb.classList.toggle('searching',!!S.search||document.activeElement===q)}
 // Положение вкладки внутри строки вкладок (не зависит от прокрутки) и прокрутка, при которой вкладка по центру — её же берёт листание вкладок свайпом
@@ -117,7 +136,7 @@ function renderShell(fresh){$('#app').classList.toggle('nav-hidden',S.navHidden&
 function refreshAll(){gkIndex();derive();const openForms=MODALS.filter(m=>m.o.live);renderShell();openForms.forEach(m=>m.draw())}
 
 /* ═════════════ Top bar ═════════════ */
-function tick(){const n=bishkekNow();if(n.iso!==TODAY){TODAY=n.iso;derive()}$('#clock').innerHTML=`<span class="d">${fmtD(n.iso)}</span>${n.hm}`;$('#clock').title=`${fmtD(n.iso)} ${n.hm}, Бишкек`}
+function tick(){const n=bishkekNow();if(n.iso!==TODAY){TODAY=n.iso;derive()}const wd=D(n.iso).getUTCDay();$('#clock').innerHTML=`<span class="wd">${DOW_S[(wd+6)%7]}</span><span class="d">${fmtD(n.iso)}</span>${n.hm}`;$('#clock').title=`${DOW[wd][0].toUpperCase()+DOW[wd].slice(1)}, ${fmtD(n.iso)} ${n.hm}, Бишкек${wd===0||wd===6?' · выходной':''}`}
 // Тема: по умолчанию светлая, от темы устройства не зависит (решение заказчика 13.11.2026); выбор запоминается в браузере
 function effTheme(){return document.documentElement.getAttribute('data-theme')==='dark'?'dark':'light'}
 function paintTheme(){const i=ic(effTheme()==='dark'?'sun':'moon');if($('#theme'))$('#theme').innerHTML=i;$$('[data-lp-theme]').forEach(b=>b.innerHTML=i);const s=$('#pf-theme');if(s)s.value=effTheme()}

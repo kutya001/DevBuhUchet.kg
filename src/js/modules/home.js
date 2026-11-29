@@ -37,7 +37,8 @@ function renderHome(body,tab){
   h+=`<div class="home-row">${homeActHtml()||`<div class="box home-act"><h3>Ждут моих действий</h3><div class="cal-empty">${ic('ok')}<span>Сейчас ничего не ждёт ваших действий.</span></div></div>`}<div class="box home-stats" id="home-stats"></div></div>`;
   body.innerHTML=h;
   // ПК: строка «Сегодня …» — в ряд с вкладками, слева (замечания к v174: верх «Главной» компактнее)
-  if(!isMobile()){const hl=$('.hello',body),tl=$('.tabrow .tr-l');if(hl&&tl){tl.innerHTML='';hl.classList.add('in-tabs');tl.appendChild(hl)}}
+  // Замечания 29.11.2026 к v176: на ПК строки «Сегодня …» нет — дата, день недели и время в верхней панели; «Только мои» — строкой под панелью
+  if(!isMobile()){const hl=$('.hello',body),tl=$('.tabrow .tr-l');if(hl){const tg=$('.tag',hl);hl.remove();if(tg&&tl){tl.innerHTML='';const w=document.createElement('div');w.className='hello in-tabs';w.appendChild(tg);tl.appendChild(w)}}}
   calRender($('#home-cal',body),'home');
   calStatsRender($('#home-stats',body),'home');
   body.onclick=e=>{let b;if(e.target.closest('.calw,.home-stats'))return;

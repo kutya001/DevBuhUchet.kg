@@ -168,3 +168,28 @@ input:disabled.sw{cursor:default}
 .pol-feats>.pg-pol .pg-pol-sub{grid-column:span 2}
 .set-grid{columns:2 420px}
 #org-storage .row{flex-wrap:wrap}
+
+/* ═════ Замечания 29.11.2026 к v176 (v177): кнопки единым рядом ═════ */
+/* День недели сокращённо в часах верхней панели («Вс 29.11.2026 20:48»); строки «Сегодня …» на «Главной» ПК больше нет */
+.clock .wd{color:var(--muted);font-weight:600;margin-right:6px}
+@media(min-width:768px){
+  /* Кнопка статистики — в верхней панели рядом с часами */
+  .topbar .stat-btn[hidden]{display:none}
+  /* «+ Добавить» и соседние кнопки — в конце панели над списком; «Показать удалённые», период — в её начале */
+  .gtools .gdock{display:flex;align-items:center;gap:8px;min-width:0}
+  .gtools .gdock-l{flex-wrap:wrap}
+  .gtools .gdock-r{flex:none;margin-left:4px}
+  .gtools .gdock .pg-dock{margin:0;gap:8px}
+  .gtools .gdock-r .btn{min-height:29px;padding:4px 12px;font-size:12.5px}
+  /* Не помещается в ряд — кнопки списка только значками (подпись в подсказке), потом и вид списка */
+  .gtools.gt-t1 :is([data-a="grp"],[data-a="cols"],[data-a="kbby"],[data-a="xls"]){font-size:0;gap:0;padding-inline:8px}
+  .gtools.gt-t1 :is([data-a="grp"],[data-a="cols"],[data-a="kbby"],[data-a="xls"]) .ic{width:14px;height:14px}
+  .gtools.gt-t1 .gdock-r .add-x .lbl{display:none}
+  .gtools.gt-t2 .seg[aria-label="Вид списка"] button span{display:none}
+  .gtools.gt-t3 .gdock-r .add-btn .lbl{display:none}
+  /* Своя строка инструментов модуля (период «Показателей», шапка календаря) — кнопки в её конце; пояснение — следующей строкой */
+  .pg-bar{flex-wrap:wrap}
+  .pg-bar>.gdock-r{display:flex;align-items:center;gap:8px;margin-left:auto;order:2}
+  .pg-bar>.gdock-r .btn{min-height:32px}
+  .kpi-bar.pg-bar>.hint{order:3;flex-basis:100%}
+}
