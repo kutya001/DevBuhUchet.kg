@@ -542,6 +542,16 @@ const t=(e.indicators||[]).find(x=>x.name==='ФОТ');
     const u=R.kbUi,ru=r.kbUi||{};if(u){if(u.forms)delete u.forms['Попросить шаблон'];
       [['mods',['reqs']],['tabs',['reqs.new','reqs.work','reqs.wait','reqs.closed','reqs.all']],['buttons',['Написать администратору','Взять в работу','Спросить у автора','Заметка','Ответить','Отозвать запрос','Добавить в справочник']],
        ['forms',['Задать вопрос','Сообщить об ошибке','Опечатка','Попросить добавить','Попросить добавить в справочник','Мои запросы']]].forEach(([g,ns])=>{u[g]=u[g]||{};ns.forEach(n=>{if(ru[g]&&ru[g][n]!=null)u[g][n]=structuredClone(ru[g][n])})})}}
+  // Доработки 29.11.2026 (пункты 5–6): статья «Что такое Buhuchet.kg» первой в «Базе знаний», статьи Админки «Запросы», «Файлы», «Запуски»,
+  // «Документация платформы»; «Материалы для пользователей» вместо «База знаний (содержимое)»; подсказки вкладок «Материалов» и «Документации»
+  if(!db.meta.docs170){db.meta.docs170=1;const R=db.ref;
+    // новая статья встаёт на своё место (после соседки из refDB, «Что такое Buhuchet.kg» — первой), даже если её уже добавили в конец
+    {const a=R.kbArticles,b=r.kbArticles;if(Array.isArray(a)&&Array.isArray(b))b.filter(x=>['a_about','a19_7','a19_8','a19_9','a19_10'].includes(x.id)).forEach(x=>{const j=a.findIndex(y=>y.id===x.id);const cur=j>=0?a.splice(j,1)[0]:structuredClone(x);
+      const p=b[b.indexOf(x)-1],i=p?a.findIndex(y=>y.id===p.id):-1;a.splice(!p?0:i>=0?i+1:a.length,0,cur)})}
+    {const x=(R.kbArticles||[]).find(y=>y.id==='a_kbadm'),bx=(r.kbArticles||[]).find(y=>y.id==='a_kbadm');if(x&&bx&&(!x._ub||x._ub==='system')){x.t=bx.t;x.html=bx.html}}
+    const u=R.kbUi,ru=r.kbUi||{};if(u){if(u.tabs)delete u.tabs['kbadm.shows'];if(u.rows)delete u.rows['kbadm.shows'];
+      [['mods',['kbadm','tdocs','afiles','runs']],['tabs',['kbadm.steps','kbadm.video','kbadm.cppage',...['about','mods','tables','erd','enums','base','api'].map(t=>'tdocs.'+t)]],['rows',['kbadm.steps','tdocs.tables','tdocs.mods']]]
+        .forEach(([g,ns])=>{u[g]=u[g]||{};ns.forEach(n=>{if(ru[g]&&ru[g][n]!=null)u[g][n]=structuredClone(ru[g][n])})})}}
   if(db.organization&&db.organization.payFirst==null)db.organization.payFirst=true;
   if(db.organization&&db.organization.repConfirm==null)db.organization.repConfirm=true;
   if(db.organization&&db.organization.taskConfirm==null)db.organization.taskConfirm=true;
