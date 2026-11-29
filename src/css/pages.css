@@ -504,3 +504,64 @@ body.pub-on .cover{z-index:88}body.pub-on .pop{z-index:89}
 @media (max-width:767px){.cal-mini .cal-grp{flex:1 1 auto;display:flex}.cal-mini .cal-grp button{flex:1;justify-content:center}.cal-back{order:7;width:100%;justify-content:center}}
 .st-emp thead tr:first-child th[colspan]{text-align:center}
 .st-emp td:first-child{white-space:nowrap}
+/* Замечания к v174 (29.11.2026): компактнее — шапка календаря в один ряд, срез не длиннее календаря, телефон ниже */
+.hello.in-tabs{flex-wrap:nowrap;white-space:nowrap;overflow:hidden;font-size:13px}
+.home-cal{padding-top:10px}
+.cal-tb{row-gap:6px}
+.cal-tb .cal-mini{display:contents}
+.cal-tb .btn.sm,.cal-tb .seg button{min-height:28px}
+.cal-tb .icon-btn.raised{width:30px;height:30px}
+.cal-tb h3{font-size:16px}
+.cal-fon{border-color:var(--accent)}
+.cal-side.fit{overflow:hidden}
+.cal-side.v-day,.cal-side{gap:8px}
+.cal-sh{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cal-sht{flex:1 1 150px;min-width:0}
+.cal-sh .cal-q{align-self:center}
+.cal-sh .cal-add{align-self:center}
+.cal-sbody{display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0}
+.cal-side.fit .cal-sbody{overflow:auto;flex:1;overscroll-behavior:contain;padding-right:4px;margin-right:-4px}
+@media (max-width:767px){
+  .cal-tb{gap:6px}
+  .cal-tb>.grow{display:block;flex:0 0 100%;height:0;order:4}
+  .cal-tb .icon-btn.raised{width:34px;height:34px}
+  .cal-tb .btn.sm,.cal-tb .seg>button,.cal-sh .btn.sm,.cal-sh .seg>button{min-height:34px}
+  .cal-sh .icon-btn{width:34px;height:34px}
+  .cal-tb h3{font-size:15px}
+  .cal-tb>.seg{order:5;flex:1 1 auto}
+  .cal-tb [data-cf]{order:6}.cal-tb .cal-reset{order:7}
+  .cal-tb [data-cf] .cl,.cal-tb .cal-reset .cl,.cal-tb .cal-back .cl{display:none}
+  .cal-tb [data-cf],.cal-tb .cal-reset,.cal-tb .cal-back{padding:4px 9px}
+  .cal-tb .cal-mini{display:flex;order:8;flex:0 0 100%;gap:6px}
+  .cal-tb .cal-mini .cal-grp{flex:1 1 auto;display:flex}.cal-tb .cal-mini .cal-grp button{flex:1;justify-content:center}
+  .cal-tb .cal-back{order:3;width:auto}
+  .calw .li,.home-act .li{padding-top:6px;padding-bottom:6px}
+  .cal-sec>summary{padding:2px 0}
+  .cal-g>summary{padding:6px 10px}
+  .home-act .pl-dot{width:24px;height:24px}
+}
+.cal-tb{column-gap:6px}
+.cal-tb .cal-grp button{padding:4px 9px}
+.cal-vsel{min-width:96px;justify-content:space-between}
+.calw{container-type:inline-size}
+@container (max-width:1040px){.cal-tb [data-cf] .cl{display:none}.cal-tb [data-cf]{padding:4px 8px}}
+@media (max-width:767px){
+  .cal-tb .cal-vsel{order:5;flex:1 1 auto}
+  .cal-tb [data-cf] .cl,.cal-tb .cal-reset .cl{display:inline}
+  .cal-tb [data-cf],.cal-tb .cal-reset{flex:1 1 auto;justify-content:center}
+}
+@media (max-width:767px){
+  .cal-tb .cal-mini .cal-grp{order:0}
+  .cal-sht{flex:1 1 100%}
+  .cal-sh .seg>button{padding:4px 9px}
+  .cal-sh .cal-q{flex:1 1 auto;display:flex}.cal-sh .cal-q button{flex:1;justify-content:center}
+}
+@media (max-width:767px){
+  .cal-sht{flex:1 1 0}
+  .cal-sh [data-cx]{order:1}
+  .cal-sh .cal-q{order:2;flex:1 1 0;min-width:0}.cal-sh .cal-add{order:3}
+  .cal-sh .cal-q button{padding:4px 6px}
+  .cal-sh .cal-q~.cal-q{display:none}
+  .cal-sh::after{content:'';order:1;flex:0 0 100%;height:0}
+}
+@media (max-width:767px){.cal-g>summary .pill.red{font-size:0;padding:2px 5px;gap:0;vertical-align:middle}.cal-g>summary .pill.red .ic{width:13px;height:13px}}

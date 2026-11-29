@@ -34,6 +34,8 @@ function renderHome(body,tab){
   const deb=feat('fee')&&can('fee')?visCps().filter(c=>c.feeDebt>0):[];
   if(deb.length)h+=`<div class="box"><h3>Должники по обслуживанию<span class="grow"></span><button class="linkbtn" data-goto="cps.debtors" style="text-transform:none;letter-spacing:0;font-size:12.5px">Открыть список</button></h3><div class="row"><span class="pl-val" style="font-size:22px">${som(deb.reduce((a,c)=>a+c.feeDebt,0))}</span><span class="muted">${deb.length} ${plural(deb.length,'контрагент','контрагента','контрагентов')}</span></div></div>`;
   body.innerHTML=h;
+  // ПК: строка «Сегодня …» — в ряд с вкладками, слева (замечания к v174: верх «Главной» компактнее)
+  if(!isMobile()){const hl=$('.hello',body),tl=$('.tabrow .tr-l');if(hl&&tl){tl.innerHTML='';hl.classList.add('in-tabs');tl.appendChild(hl)}}
   calRender($('#home-cal',body),'home');
   calStatsRender($('#home-stats',body),'home');
   body.onclick=e=>{let b;if(e.target.closest('.calw,.home-stats'))return;

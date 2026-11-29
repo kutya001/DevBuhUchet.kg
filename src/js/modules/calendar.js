@@ -108,9 +108,9 @@ function calRender(body,place){const st=calState(place);const mob=isMobile();
   // Без выбранного дня на «Главной» сбоку — «Сегодня и просроченное» (вопрос 2 А); «Весь календарь» его убирает до «Сбросить»
   const homeDef=place==='home'&&!st.sel&&view==='month'&&!mob&&!st.noDef;
   const nf=calFDef(place)?0:1;
-  const head=`<div class="calhead cal-tb"><button class="icon-btn raised" data-cm="-1" aria-label="Назад">${ic('left')}</button><h3>${esc(title)}</h3><button class="icon-btn raised" data-cm="1" aria-label="Вперёд">${ic('right')}</button><button class="btn sm ghost" data-cm="0">Сегодня</button>${split||homeDef?`<button class="btn sm cal-back" data-cx title="Закрыть срез и показать весь календарь">${ic('calendar','sm')}Весь календарь</button>`:''}
-    <div class="grow" style="flex:1"></div><div class="seg" role="radiogroup" aria-label="Вид календаря">${CAL_VIEWS.map(([k,l])=>`<button type="button" role="radio" aria-checked="${view===k}" class="${view===k?'on':''}" data-cv="${k}">${l}</button>`).join('')}</div>
-    <button class="btn sm ${nf?'':'ghost'}" data-cf aria-haspopup="dialog">${ic('filter','sm')}Фильтры${nf?' · есть':''}</button></div>${calMiniHtml(place)}${calChips(place)}`;
+  const head=`<div class="calhead cal-tb"><button class="icon-btn raised" data-cm="-1" aria-label="Назад">${ic('left')}</button><h3>${esc(title)}</h3><button class="icon-btn raised" data-cm="1" aria-label="Вперёд">${ic('right')}</button><button class="btn sm ghost" data-cm="0">Сегодня</button>${split||homeDef?`<button class="btn sm cal-back" data-cx title="Закрыть срез и показать весь календарь" aria-label="Весь календарь">${ic('calendar','sm')}<span class="cl">Весь календарь</span></button>`:''}${calMiniHtml(place)}
+    <div class="grow" style="flex:1"></div><button type="button" class="btn sm cal-vsel" data-cvm aria-haspopup="menu" aria-label="Вид календаря: ${CAL_VIEWS.find(v=>v[0]===view)[1]}" title="Вид календаря">${CAL_VIEWS.find(v=>v[0]===view)[1]}${ic('down','sm')}</button>
+    <button class="btn sm ${nf?'':'ghost'} ${nf?'cal-fon':''}" data-cf aria-haspopup="dialog" aria-label="Фильтры${nf?': есть':''}">${ic('filter','sm')}<span class="cl">Фильтры${nf?' · есть':''}</span></button>${calResetHtml(place)}</div>${calChips(place)}`;
   let cal='',side='';
   if(view==='month')cal=calMonthHtml(place,from,to,split,mob);
   else if(view==='week')cal=calWeekHtml(place,from,to,split,mob);
@@ -121,9 +121,10 @@ function calRender(body,place){const st=calState(place);const mob=isMobile();
   body.innerHTML=`<div class="calw" data-place="${place}">${head}<div class="cal-body ${split?'split':''} ${split&&st.full&&!mob?'sfull':''} ${homeDef?'home-def':''} v-${view}">${cal?`<div class="cal-main">${cal}</div>`:''}${side?`<div class="cal-side" id="cal-side-${place}">${side}</div>`:''}</div>${hint}</div>`;
   calMount(body,place,{from,to});
 }
-function calMiniHtml(place){const st=calState(place),init=calIsInit(place);
+function calResetHtml(place){const init=calIsInit(place);return `<button type="button" class="btn sm cal-reset" data-creset aria-label="Сбросить" ${init?'disabled title="Уже первоначальный вид"':'title="Вернуть первоначальный вид: месяц, без среза и фильтров"'}>${ic('refresh','sm')}<span class="cl">Сбросить</span></button>`}
+function calMiniHtml(place){const st=calState(place);
   const grp=place==='home'?`<div class="seg cal-grp" role="radiogroup" aria-label="Что показывать">${[['all','Все'],feat('tasks')?['task','Задачи']:null,['rep','Отчёты']].filter(Boolean).map(([k,l])=>`<button type="button" role="radio" aria-checked="${st.grp===k}" class="${st.grp===k?'on':''}" data-cg="${k}">${l}</button>`).join('')}</div>`:'';
-  return `<div class="cal-mini">${grp}<button type="button" class="btn sm cal-holb" data-chol aria-pressed="${st.hol}" title="${st.hol?'Скрыть':'Показать'} праздники и перенесённые рабочие дни по производственному календарю КР"><i class="cdot ${st.hol?'red':'faint'}"></i>Праздники</button><span class="grow"></span><button type="button" class="btn sm cal-reset" data-creset ${init?'disabled title="Уже первоначальный вид"':'title="Вернуть первоначальный вид: месяц, без среза и фильтров"'}>${ic('refresh','sm')}Сбросить</button></div>`}
+  return `<div class="cal-mini">${grp}<button type="button" class="btn sm cal-holb" data-chol aria-pressed="${st.hol}" title="${st.hol?'Скрыть':'Показать'} праздники и перенесённые рабочие дни по производственному календарю КР"><i class="cdot ${st.hol?'red':'faint'}"></i>Праздники</button></div>`}
 function calChips(place){const st=calState(place),f=st.f,P=CAL_P[place];if(calFDef(place))return '';const ch=[];
   const off=P.on.filter(k=>!f.kinds.includes(k)),add=f.kinds.filter(k=>!P.on.includes(k));
   if(off.length)ch.push('Скрыто: '+off.map(k=>CAL_K[k].label.toLowerCase()).join(', '));if(add.length)ch.push('Показаны: '+add.map(k=>CAL_K[k].label.toLowerCase()).join(', '));
@@ -166,14 +167,16 @@ function calListHtml(place,from,to){const st=calState(place);const ev=calEvents(
 function calSliceHtml(place,sel,closable){const {from,to}=sel;const st=calState(place);
   const ev=calEvents(place,from,to);const withToday=from<=TODAY&&TODAY<=to;const ov=withToday?calOverdue(place,from):[];
   const lbl=sel.def?'Сегодня и просроченное':calRangeLabel(from,to);
-  const quick=`<div class="seg cal-q" role="group" aria-label="Быстрый срез">${[['d','Сегодня'],['w','Эта неделя'],['m','Этот месяц']].map(([k,l])=>{const r=calQuick(k);const on=!sel.def&&r.from===from&&r.to===to||sel.def&&k==='d';return `<button type="button" class="${on?'on':''}" data-cq="${k}">${l}</button>`}).join('')}</div>`;
+  const quick=`<div class="seg cal-q" role="group" aria-label="Быстрый срез">${[['d','Сегодня','Срез за сегодня'],['w','Неделя','Срез за эту неделю'],['m','Месяц','Срез за этот месяц']].map(([k,l,t])=>{const r=calQuick(k);const on=!sel.def&&r.from===from&&r.to===to||sel.def&&k==='d';return `<button type="button" class="${on?'on':''}" data-cq="${k}" title="${t}">${l}</button>`}).join('')}</div>`;
   const hol=st.hol&&from===to&&holidayName(from)?` · <span class="red">${esc(holidayName(from))}</span>`:'';
   const total=ev.length+ov.length;
-  let h=`<div class="cal-sh"><div class="grow" style="min-width:0"><h3>${esc(lbl)}${hol}</h3><div class="muted sm">${total?`${total} ${plural(total,'событие','события','событий')}`:'Событий нет'}</div></div>${closable&&place!=='home'&&!isMobile()?`<button class="icon-btn" data-cfull aria-pressed="${!!st.full}" aria-label="${st.full?'Свернуть срез':'На весь экран'}" title="${st.full?'Свернуть срез: снова показать календарь':'На весь экран: таблица среза во всю ширину'}">${ic(st.full?'minimize':'maximize')}</button>`:''}${closable?`<button class="icon-btn" data-cx aria-label="Закрыть срез" title="Закрыть срез">${ic('x')}</button>`:''}</div>${quick}`;
   const canAdd=feat('tasks')&&can('tasksCreate')&&from===to&&place!=='rep';
-  if(canAdd)h+=`<button class="btn sm cal-add" data-cadd="${from}">${ic('plus','sm')}Поставить задачу на этот день</button>`;
-  if(place==='rep'){h+=calSecRepGrid(place,ev,ov,from,to);return h}
-  if(place==='task'){h+=calSecTaskGrid(place,ev,ov,from,to);return h}
+  const add=canAdd?`<button class="btn sm cal-add" data-cadd="${from}" title="Поставить задачу на этот день" aria-label="Поставить задачу на этот день">${ic('plus','sm')}Задача</button>`:'';
+  let h=`<div class="cal-sh"><div class="cal-sht"><h3>${esc(lbl)}${hol}</h3><div class="muted sm">${total?`${total} ${plural(total,'событие','события','событий')}`:'Событий нет'}</div></div>${quick}${add}${closable&&place!=='home'&&!isMobile()?`<button class="icon-btn" data-cfull aria-pressed="${!!st.full}" aria-label="${st.full?'Свернуть срез':'На весь экран'}" title="${st.full?'Свернуть срез: снова показать календарь':'На весь экран: таблица среза во всю ширину'}">${ic(st.full?'minimize':'maximize')}</button>`:''}${closable?`<button class="icon-btn" data-cx aria-label="Закрыть срез" title="Закрыть срез">${ic('x')}</button>`:''}</div>`;
+  return h+`<div class="cal-sbody">${calSliceBody(place,sel,ev,ov,from,to,total)}</div>`}
+function calSliceBody(place,sel,ev,ov,from,to,total){let h='';
+  if(place==='rep')return calSecRepGrid(place,ev,ov,from,to);
+  if(place==='task')return calSecTaskGrid(place,ev,ov,from,to);
   const day=ev.filter(e=>!e.month);
   const secs=[
     ['over','Просрочено',ov,'red',true],
@@ -217,10 +220,16 @@ function calMount(body,place,{from,to}){const st=calState(place);const rer=()=>r
     else{const ids=new Set([...calEvents(place,s.from,s.to),...(s.from<=TODAY&&TODAY<=s.to?calOverdue(place,s.from):[])].filter(e=>e.t&&e.t.id).map(e=>e.t.id));
       grid(g,{id:'tasks-cal',cols:taskCols(),rows:()=>taskScope().filter(t=>ids.has(t.id)),title:'title',noun:['задача','задачи','задач'],rowClass:t=>(t.kind==='month'?'k-month ':'k-day ')+(taskOver(t)?'overdue':!taskOpen(t)?'muted':''),actions:taskActions,open:openTask,sort:{key:'date',dir:1},
         empty:{icon:'ok',title:'В этот период задач нет',text:'',add:null}})}}
+  // ПК: срез рядом с календарём не длиннее календаря — список внутри прокручивается сам (замечания к v174)
+  const side=$('.cal-side',body),main=$('.cal-main',body),cb=$('.cal-body',body);
+  if(side&&main&&!isMobile()&&!cb.classList.contains('sfull')&&!cb.classList.contains('v-week')){side.classList.add('fit');const fit=()=>{side.style.maxHeight=Math.max(main.offsetHeight,420)+'px'};fit();
+    if(window.ResizeObserver)new ResizeObserver(fit).observe(main)}
   body.querySelector('.calw').onclick=e=>{let b;
     if(b=e.target.closest('[data-cm]')){const k=+b.dataset.cm;const v=st.view;
       st.anchor=!k?TODAY:v==='month'||v==='list'?ym(addMonths(ym(st.anchor),k))+'-'+(ym(addMonths(ym(st.anchor),k))===ym(TODAY)?TODAY.slice(8):'01'):addDays(st.anchor,k*(v==='week'?7:1));
       if(v==='day')st.sel=null;rer();return}
+    // Вид — выпадающим списком, как в Google Календаре (компактная шапка, замечания к v174)
+    if(b=e.target.closest('[data-cvm]')){menu(b,CAL_VIEWS.map(([k,l])=>({label:l,icon:{day:'calendar',week:'columns',month:'table',list:'list'}[k],on:st.view===k,run:()=>calSetView(place,k)})));return}
     if(b=e.target.closest('[data-cv]')){st.view=b.dataset.cv;if(st.view==='day'&&st.sel)st.anchor=st.sel.from;if(st.view==='day'||st.view==='list')st.sel=null;calSave(place,st);rer();return}
     if(b=e.target.closest('[data-cf]')){calFilterPop(b,place);return}
     if(b=e.target.closest('[data-cfr]')){st.f=Object.assign(st.f,calFReset(place));calSave(place,st);rer();return}
@@ -251,6 +260,7 @@ function calMount(body,place,{from,to}){const st=calState(place);const rer=()=>r
       const b=body.querySelector(`[data-cm="${k}"]`);b&&b.click()},{passive:true})}
   body.querySelector('.calw').onkeydown=e=>{if(e.key==='Enter'&&e.target.matches('.li'))e.target.click();if(e.key==='Escape'&&st.sel){st.sel=null;rer()}};
 }
+function calSetView(place,v){const st=calState(place);st.view=v;if(v==='day'&&st.sel)st.anchor=st.sel.from;if(v==='day'||v==='list')st.sel=null;calSave(place,st);renderPage()}
 const calSideFocus=body=>{const s=$('.cal-side',document);if(s&&isMobile())s.scrollIntoView({block:'nearest',behavior:RMQ()?'auto':'smooth'})};
 function calOpenList(id,from,to){
   if(id==='due')return go('reports','all',{status:{type:'enum',vals:['К сдаче','В работе','Требует исправления']},due:{type:'date',from,to}});
