@@ -365,7 +365,7 @@ const t=(e.indicators||[]).find(x=>x.name==='ФОТ');
   // v79: тексты блока «Видео о Buhuchet.kg» лендинга, видео у шагов уроков и кнопки видео в статьях модулей
   if(!db.meta.v79){db.meta.v79=1;const l=db.ref.localization;const rl=r.localization||[];if(Array.isArray(l))rl.filter(x=>/^land\.video\./.test(x.key)).forEach(x=>{if(l.some(y=>y.key===x.key))return;const i=rl.indexOf(x);const j=i>0?l.findIndex(y=>y.key===rl[i-1].key):-1;l.splice(j<0?l.length:j+1,0,structuredClone(x))});
     const sv={cp1:'vd-cps',rtabs:'vd-reports',journal:'vd-fin',regtasks:'vd-tasks'};(db.ref.kbSteps||[]).forEach(s=>{if(sv[s.id]&&s.video==null)s.video=sv[s.id]});
-    const av={a2:'vd-intro',a7:'vd-cps',a8:'vd-reports',a11:'vd-fin',a13:'vd-tasks'};(db.ref.kbArticles||[]).forEach(a=>{if(av[a.id]&&!/<kb-video/.test(a.html||''))a.html=`<p><kb-video data-id="${av[a.id]}"></kb-video></p>`+(a.html||'')})}
+    const av={a2:'vd-intro',a7:'vd-cps',a8:'vd-reports',a11:'vd-fin',a13:'vd-tasks'};(db.ref.kbArticles||[]).forEach(a=>{if(av[a.id]&&!/<kb-video|<kb-learn/.test(a.html||''))a.html=`<p><kb-video data-id="${av[a.id]}"></kb-video></p>`+(a.html||'')})}
   // v82: признак «Зарплата только безналично» → «Выплата зарплаты»: Да — «Только безналично», Нет — «Безналично и наличными» (на тариф Соцфонда больше не влияет)
   // Тексты ЛЬГ-29 (условия, срок, подсказка юрлицу), условие и пояснение ПЛТ-01 и статья «Контрагенты» — из refDB.json, если администратор их не менял
   if(!db.meta.v82){db.meta.v82=1;(db.contractors||[]).forEach(c=>{if(c&&c.sf&&typeof c.sf.cashless==='boolean'){c.sf.pay=c.sf.cashless?'card':'mixed';delete c.sf.cashless}});
@@ -552,6 +552,10 @@ const t=(e.indicators||[]).find(x=>x.name==='ФОТ');
     const u=R.kbUi,ru=r.kbUi||{};if(u){if(u.tabs)delete u.tabs['kbadm.shows'];if(u.rows)delete u.rows['kbadm.shows'];
       [['mods',['kbadm','tdocs','afiles','runs']],['tabs',['kbadm.steps','kbadm.video','kbadm.cppage',...['about','mods','tables','erd','enums','base','api'].map(t=>'tdocs.'+t)]],['rows',['kbadm.steps','tdocs.tables','tdocs.mods']]]
         .forEach(([g,ns])=>{u[g]=u[g]||{};ns.forEach(n=>{if(ru[g]&&ru[g][n]!=null)u[g][n]=structuredClone(ru[g][n])})})}}
+  // v171 (доработки 29.11.2026, блок 5): статьи модулей в одном порядке разделов «Зачем», «Кто видит», «Вкладки», «Главные действия»,
+  // «Связь с другими модулями», «Уроки и видео»; расширены «Учётные записи», «Локализация», «Телеграм». Статью, которую уже меняли в программе (_ua), не трогаем
+  if(!db.meta.docs171){db.meta.docs171=1;const arts=db.ref.kbArticles||[];
+    ['a6','a7','a8','a9','a10','a11','a12','a13','a14','a_dm','a15','a16','a17','a_kpi','a19_1','a19_4','a19_5'].forEach(id=>{const b=(r.kbArticles||[]).find(x=>x.id===id),i=arts.findIndex(x=>x.id===id);if(b&&i>=0&&!arts[i]._ua)arts[i]=structuredClone(b)})}
   if(db.organization&&db.organization.payFirst==null)db.organization.payFirst=true;
   if(db.organization&&db.organization.repConfirm==null)db.organization.repConfirm=true;
   if(db.organization&&db.organization.taskConfirm==null)db.organization.taskConfirm=true;

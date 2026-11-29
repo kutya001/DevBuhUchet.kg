@@ -1,8 +1,8 @@
 {
  "meta": {
   "title": "База данных Buhuchet.kg",
-  "schemaVersion": 85,
-  "updated": "2026-11-28",
+  "schemaVersion": 86,
+  "updated": "2026-11-29",
   "sources": [
    {
     "name": "Продукт kutya001/Buhuchet.kg",
@@ -60,7 +60,8 @@
    "Описание базы хранится только в этом файле (db/schema.json); страница db/index.html читает его и рисует сама.",
    "Когда в продукте появляется новая миграция: таблице ставится status \"actual\" и migration, поля сверяются с миграцией, meta.updated и источник продукта обновляются.",
    "Новая спроектированная таблица добавляется со status \"planned\" и полем issue (номер задачи или поток).",
-   "После правки запустите python3 db/check.py: он найдёт ссылки на несуществующие таблицы, неизвестные типы и пропущенные русские названия."
+   "После правки запустите python3 db/check.py: он найдёт ссылки на несуществующие таблицы, неизвестные типы и пропущенные русские названия.",
+   "Поле-статус (status или state) описывается списком значений в enums, а не только текстом в описании поля (доработки 29.11.2026, блок 4): python3 db/check.py это проверяет; исключения — коды чужой шкалы (status_tones, status_history) — перечислены в db/check.py."
   ]
  },
  "groups": [
@@ -633,6 +634,362 @@
     {
      "v": "failed",
      "ru": "Ошибка"
+    }
+   ]
+  },
+  {
+   "name": "lead_status",
+   "ru": "Статус заявки с сайта",
+   "desc": "Шкала заявки в Админке → «Организации» → «Заявки».",
+   "values": [
+    {
+     "v": "new",
+     "ru": "Новая"
+    },
+    {
+     "v": "in_progress",
+     "ru": "В работе"
+    },
+    {
+     "v": "connected",
+     "ru": "Подключена",
+     "desc": "Организация создана."
+    },
+    {
+     "v": "rejected",
+     "ru": "Отказ",
+     "desc": "Вне шкалы, с причиной."
+    }
+   ]
+  },
+  {
+   "name": "cp_tg_link_status",
+   "ru": "Подключение Telegram контрагента",
+   "desc": "Чат контрагента в боте: подтверждает ответственный сотрудник.",
+   "values": [
+    {
+     "v": "wait",
+     "ru": "Ждёт подтверждения"
+    },
+    {
+     "v": "on",
+     "ru": "Подключён"
+    },
+    {
+     "v": "no",
+     "ru": "Отклонён"
+    },
+    {
+     "v": "off",
+     "ru": "Отключён"
+    }
+   ]
+  },
+  {
+   "name": "task_series_state",
+   "ru": "Состояние повтора задачи",
+   "desc": "Повторяющаяся задача («как в Google Календаре»).",
+   "values": [
+    {
+     "v": "active",
+     "ru": "Действует"
+    },
+    {
+     "v": "stopped",
+     "ru": "Остановлен",
+     "desc": "Новые задачи не создаются."
+    },
+    {
+     "v": "finished",
+     "ru": "Закончился",
+     "desc": "Прошла дата или число повторов."
+    }
+   ]
+  },
+  {
+   "name": "file_state",
+   "ru": "Состояние файла",
+   "desc": "",
+   "values": [
+    {
+     "v": "pending",
+     "ru": "Загружается",
+     "desc": "Загрузка начата."
+    },
+    {
+     "v": "ready",
+     "ru": "В хранилище",
+     "desc": "Файл виден."
+    },
+    {
+     "v": "deleted",
+     "ru": "Удалён",
+     "desc": "Ждёт стирания сутки."
+    }
+   ]
+  },
+  {
+   "name": "publish_status",
+   "ru": "Статус публикации",
+   "desc": "Новости и видео платформы.",
+   "values": [
+    {
+     "v": "draft",
+     "ru": "Черновик",
+     "desc": "Видит только администратор."
+    },
+    {
+     "v": "published",
+     "ru": "Опубликовано"
+    }
+   ]
+  },
+  {
+   "name": "onboarding_state",
+   "ru": "Первые шаги организации",
+   "desc": "Приветствие с опросником для владельца.",
+   "values": [
+    {
+     "v": "new",
+     "ru": "Ещё откроется"
+    },
+    {
+     "v": "later",
+     "ru": "Позже",
+     "desc": "Закрыли до опросника."
+    },
+    {
+     "v": "done",
+     "ru": "Пройдено"
+    }
+   ]
+  },
+  {
+   "name": "video_upload_state",
+   "ru": "Загрузка видео",
+   "desc": "",
+   "values": [
+    {
+     "v": "uploading",
+     "ru": "Загружается",
+     "desc": "Части ещё идут."
+    },
+    {
+     "v": "ready",
+     "ru": "Готово",
+     "desc": "Файл проверен или обложка положена."
+    }
+   ]
+  },
+  {
+   "name": "request_status",
+   "ru": "Статус запроса администратору",
+   "desc": "Запросы пользователей: вопрос, ошибка, опечатка, справочник.",
+   "values": [
+    {
+     "v": "new",
+     "ru": "Новый"
+    },
+    {
+     "v": "in_work",
+     "ru": "В работе"
+    },
+    {
+     "v": "solved",
+     "ru": "Решён"
+    },
+    {
+     "v": "added",
+     "ru": "Добавлено",
+     "desc": "Значение добавлено в справочник."
+    },
+    {
+     "v": "rejected",
+     "ru": "Отклонён",
+     "desc": "С причиной."
+    },
+    {
+     "v": "withdrawn",
+     "ru": "Отозван",
+     "desc": "Автор отозвал запрос."
+    }
+   ]
+  },
+  {
+   "name": "tg_out_status",
+   "ru": "Отправка сообщения Telegram",
+   "desc": "",
+   "values": [
+    {
+     "v": "pending",
+     "ru": "Ждёт отправки"
+    },
+    {
+     "v": "sent",
+     "ru": "Отправлено"
+    },
+    {
+     "v": "error",
+     "ru": "Ошибка",
+     "desc": "Видна в Админке → «Телеграм» → «Журнал»."
+    }
+   ]
+  },
+  {
+   "name": "tg_in_status",
+   "ru": "Разбор входящего Telegram",
+   "desc": "Итог пишется один раз.",
+   "values": [
+    {
+     "v": "new",
+     "ru": "Разбирается"
+    },
+    {
+     "v": "done",
+     "ru": "Обработано"
+    },
+    {
+     "v": "unknown",
+     "ru": "Не распознано"
+    },
+    {
+     "v": "error",
+     "ru": "Ошибка"
+    }
+   ]
+  },
+  {
+   "name": "upload_state",
+   "ru": "Загрузка документа",
+   "desc": "Документ заявки, файл от контрагента.",
+   "values": [
+    {
+     "v": "pending",
+     "ru": "Загружается"
+    },
+    {
+     "v": "ready",
+     "ru": "Загружен"
+    }
+   ]
+  },
+  {
+   "name": "lead_upload_state",
+   "ru": "Загрузка документа заявки",
+   "desc": "Черновик загрузки на лендинге.",
+   "values": [
+    {
+     "v": "pending",
+     "ru": "Загружается"
+    },
+    {
+     "v": "ready",
+     "ru": "Проверен и разобран"
+    },
+    {
+     "v": "gone",
+     "ru": "Убран",
+     "desc": "Заменён, не прошёл проверку или черновик не стал заявкой."
+    }
+   ]
+  },
+  {
+   "name": "sent_file_status",
+   "ru": "Решение по файлу контрагента",
+   "desc": "Файл, присланный контрагентом через страницу или Telegram.",
+   "values": [
+    {
+     "v": "new",
+     "ru": "Новый"
+    },
+    {
+     "v": "accepted",
+     "ru": "Принят"
+    },
+    {
+     "v": "rejected",
+     "ru": "Отклонён"
+    }
+   ]
+  },
+  {
+   "name": "pay_claim_status",
+   "ru": "Подтверждение оплаты контрагента",
+   "desc": "Контрагент нажал «Оплатил».",
+   "values": [
+    {
+     "v": "wait",
+     "ru": "Ждёт подтверждения"
+    },
+    {
+     "v": "done",
+     "ru": "Подтверждено"
+    },
+    {
+     "v": "rejected",
+     "ru": "Отклонено"
+    }
+   ]
+  },
+  {
+   "name": "sub_pay_status",
+   "ru": "Статус оплаты подписки",
+   "desc": "Заявки владельца с чеком; записи без чека сразу подтверждены.",
+   "values": [
+    {
+     "v": "pending",
+     "ru": "Ждёт подтверждения"
+    },
+    {
+     "v": "confirmed",
+     "ru": "Подтверждена"
+    },
+    {
+     "v": "rejected",
+     "ru": "Отклонена"
+    }
+   ]
+  },
+  {
+   "name": "storage_check_state",
+   "ru": "Проверка хранилища",
+   "desc": "Сверка базы с хранилищем раз в сутки.",
+   "values": [
+    {
+     "v": "running",
+     "ru": "Идёт"
+    },
+    {
+     "v": "done",
+     "ru": "Закончена"
+    },
+    {
+     "v": "failed",
+     "ru": "Не закончилась"
+    }
+   ]
+  },
+  {
+   "name": "dm_template_state",
+   "ru": "Состояние шаблона Витрины",
+   "desc": "",
+   "values": [
+    {
+     "v": "draft",
+     "ru": "Черновик"
+    },
+    {
+     "v": "published",
+     "ru": "Опубликован"
+    },
+    {
+     "v": "off",
+     "ru": "Отключён"
+    },
+    {
+     "v": "broken",
+     "ru": "Сломан",
+     "desc": "Ставит проверка после выпуска и ночью."
     }
    ]
   }
@@ -1976,7 +2333,7 @@
     {
      "name": "docs_state",
      "ru": "Документы",
-     "type": "text",
+     "type": "upload_state",
      "null": true,
      "desc": "pending — документы загружаются, ready — все документы формы загружены; пусто — заявка без документов. Только вместе с «Формой» (platform_leads_docs_state_check).",
      "status": "actual"
@@ -2032,7 +2389,7 @@
     {
      "name": "status",
      "ru": "Статус",
-     "type": "text",
+     "type": "lead_status",
      "null": false,
      "default": "'new'",
      "desc": "new — «Новая», in_progress — «В работе», connected — «Подключена», rejected — «Отказ» (вне шкалы; шкала lead, LEAD_STATUSES) (platform_leads_status_check).",
@@ -2188,7 +2545,7 @@
     {
      "name": "from_status",
      "ru": "Было",
-     "type": "text",
+     "type": "lead_status",
      "null": true,
      "desc": "Статус до смены (коды шкалы lead).",
      "status": "actual"
@@ -2196,7 +2553,7 @@
     {
      "name": "to_status",
      "ru": "Стало",
-     "type": "text",
+     "type": "lead_status",
      "null": true,
      "desc": "Статус после смены (коды шкалы lead).",
      "status": "actual"
@@ -5009,7 +5366,7 @@
     {
      "name": "status",
      "ru": "Состояние",
-     "type": "text",
+     "type": "cp_tg_link_status",
      "null": false,
      "default": "'wait'",
      "desc": "wait — ждёт подтверждения, on — подключён, no — отклонён, off — отключён (contractor_telegram_links_status_check).",
@@ -6139,7 +6496,7 @@
     {
      "name": "kind",
      "ru": "Вид операции",
-     "type": "text",
+     "type": "money_kind",
      "null": false,
      "desc": "in, pay, bonus, refund, back, corr, xfer (money_operations_kind_check, MONEY_OP_KINDS; значения — перечисление money_kind).",
      "status": "actual"
@@ -7391,7 +7748,7 @@
     {
      "name": "status",
      "ru": "Статус",
-     "type": "text",
+     "type": "project_status",
      "null": false,
      "default": "'planned'",
      "desc": "planned, in_progress, done, cancelled — перечисление project_status (projects_status_check, PROJECT_STATUSES).",
@@ -8353,7 +8710,7 @@
     {
      "name": "state",
      "ru": "Состояние",
-     "type": "text",
+     "type": "task_series_state",
      "null": false,
      "default": "'active'",
      "desc": "'active' — действует, 'stopped' — остановлен, 'finished' — закончился.",
@@ -9302,7 +9659,7 @@
     {
      "name": "state",
      "ru": "Состояние",
-     "type": "text",
+     "type": "file_state",
      "null": false,
      "default": "'pending'",
      "desc": "pending — загрузка начата, ready — файл в хранилище и виден, deleted — удалён (files_state_check).",
@@ -9840,7 +10197,7 @@
     {
      "name": "status",
      "ru": "Статус",
-     "type": "text",
+     "type": "publish_status",
      "null": false,
      "default": "'draft'",
      "desc": "draft — черновик, published — опубликована (news_status_check).",
@@ -10053,7 +10410,7 @@
     {
      "name": "state",
      "ru": "Состояние",
-     "type": "text",
+     "type": "onboarding_state",
      "null": false,
      "default": "'new'",
      "desc": "new — приветствие с опросником ещё откроется владельцу; later — «Позже» или закрыли до опросника; done — пройден. Ограничение org_onboarding_state_check.",
@@ -10307,7 +10664,7 @@
     {
      "name": "status",
      "ru": "Статус",
-     "type": "text",
+     "type": "publish_status",
      "null": false,
      "default": "'draft'",
      "desc": "draft — черновик, published — опубликовано (videos_status_check).",
@@ -10496,7 +10853,7 @@
     {
      "name": "state",
      "ru": "Состояние",
-     "type": "text",
+     "type": "video_upload_state",
      "null": false,
      "default": "'uploading'",
      "desc": "uploading — части ещё идут; ready — файл проверен (MP4 или WebM, длительность) или обложка положена (video_uploads_state_check).",
@@ -14116,7 +14473,7 @@
     {
      "name": "status",
      "ru": "Статус",
-     "type": "text",
+     "type": "request_status",
      "null": false,
      "default": "'new'",
      "desc": "'new', 'in_work', 'solved', 'added', 'rejected', 'withdrawn' (с 0178; прежние запросы перенесены).",
@@ -14406,7 +14763,7 @@
     {
      "name": "from_status",
      "ru": "Был статус",
-     "type": "text",
+     "type": "request_status",
      "null": true,
      "desc": "Только у смены статуса.",
      "status": "actual",
@@ -14415,7 +14772,7 @@
     {
      "name": "to_status",
      "ru": "Стал статус",
-     "type": "text",
+     "type": "request_status",
      "null": true,
      "desc": "Только у смены статуса.",
      "status": "actual",
@@ -15112,7 +15469,7 @@
     {
      "name": "status",
      "ru": "Состояние",
-     "type": "text",
+     "type": "tg_out_status",
      "null": false,
      "default": "'pending'",
      "desc": "pending — ждёт отправки, sent — отправлено, error — ошибка (telegram_outbox_status_check).",
@@ -15347,7 +15704,7 @@
     {
      "name": "status",
      "ru": "Итог разбора",
-     "type": "text",
+     "type": "tg_in_status",
      "null": false,
      "default": "'new'",
      "desc": "new — ещё разбирается, done — «Обработано», unknown — «Не распознано», error — «Ошибка» (telegram_inbox_status_check). Итог пишется один раз.",
@@ -16016,7 +16373,7 @@
     {
      "name": "state",
      "ru": "Состояние",
-     "type": "text",
+     "type": "upload_state",
      "null": false,
      "default": "'pending'",
      "desc": "pending — загружается, ready — загружен (platform_lead_docs_state_check).",
@@ -16100,7 +16457,7 @@
     {
      "name": "state",
      "ru": "Состояние",
-     "type": "text",
+     "type": "lead_upload_state",
      "null": false,
      "default": "'pending'",
      "desc": "pending — загружается, ready — проверен и разобран, gone — убран: заменён, не прошёл проверку или черновик не стал заявкой (platform_lead_uploads_state_check).",
@@ -16405,7 +16762,7 @@
     {
      "name": "state",
      "ru": "Загрузка",
-     "type": "text",
+     "type": "upload_state",
      "null": false,
      "default": "'pending'",
      "desc": "pending — загружается, ready — загружен (contractor_sent_files_state_check).",
@@ -16414,7 +16771,7 @@
     {
      "name": "status",
      "ru": "Статус",
-     "type": "text",
+     "type": "sent_file_status",
      "null": false,
      "default": "'new'",
      "desc": "new — «Новый», accepted — «Принят», rejected — «Отклонён»; решение — только по загруженному (contractor_sent_files_status_check).",
@@ -16654,7 +17011,7 @@
     {
      "name": "status",
      "ru": "Статус",
-     "type": "text",
+     "type": "pay_claim_status",
      "null": false,
      "default": "'wait'",
      "desc": "wait — ждёт подтверждения, done — подтверждено, rejected — отклонено (contractor_pay_claims_status_check).",
@@ -17476,7 +17833,7 @@
     {
      "name": "status",
      "ru": "Статус",
-     "type": "text",
+     "type": "sub_pay_status",
      "null": false,
      "default": "'pending'",
      "desc": "pending — «Ждёт подтверждения», confirmed — «Подтверждена», rejected — «Отклонена» (прототип SUB_PAY_ST: wait, ok, rej; subscription_payments_status_check). Записи без чека — сразу confirmed.",
@@ -17818,7 +18175,7 @@
     {
      "name": "state",
      "ru": "Состояние",
-     "type": "text",
+     "type": "storage_check_state",
      "null": false,
      "default": "'running'",
      "desc": "running — идёт, done — закончен, failed — не закончился.",
@@ -18110,7 +18467,7 @@
     {
      "name": "state",
      "ru": "Состояние",
-     "type": "text",
+     "type": "dm_template_state",
      "null": false,
      "default": "'draft'",
      "desc": "draft — «Черновик», published — «Опубликован», off — «Отключён», broken — «Сломан» (ставит проверка после выпуска и ночью; dm_templates_enum_check).",

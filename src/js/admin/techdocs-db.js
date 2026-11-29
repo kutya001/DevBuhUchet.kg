@@ -33,11 +33,11 @@ function tdHeadBind(body){const b=$('#td-full',body);if(b)b.onclick=()=>tdFull(!
 
 /* ── «О платформе» ── */
 function tdAboutTab(body){const a=KB_ARTS.find(x=>x.id==='a_about');const s=tdSchema(),api=tdApi();const act=s.tables.filter(t=>t.status==='actual').length;
-  body.innerHTML=`${tdHead()}<div class="af-pl td-pl">${plate({id:'biz',icon:'building',color:'blue',label:'Модули организаций',value:BIZ.length,sub:'что видят сотрудники фирмы'})}${plate({id:'adm',icon:'shield',color:'purple',label:'Модули Админки',value:ADM.length,sub:'для администратора платформы'})}${plate({id:'tbl',icon:'db',color:'green',label:'Таблицы базы',value:s.tables.length,sub:`${act} уже в базе`})}${plate({id:'api',icon:'code',color:'orange',label:'Методы API',value:api.methods.length,sub:'по коду продукта'})}</div>
+  body.innerHTML=`${tdHead()}<div class="af-pl td-pl">${plate({id:'biz',icon:'building',color:'blue',label:'Модули организаций',value:BIZ.length,sub:'что видят сотрудники фирмы'})}${plate({id:'adm',icon:'shield',color:'purple',label:'Модули Админки',value:ADM.length,sub:'для администратора платформы'})}${plate({id:'tbl',icon:'db',color:'green',label:'Таблицы базы',value:s.tables.length,sub:`${act} уже в базе`})}${plate({id:'api',icon:'code',color:'orange',label:'Методы API',value:api.methods.length,sub:'по коду продукта'})}${plate({id:'perm',icon:'key',color:'yellow',label:'Права ролей',value:PERM_REF.length,sub:'с областью «Свои / Все»'})}</div>
     <div class="box td-about">${a?`<div class="kb-art">${kbArtHtml(a)}</div>`:'<p class="muted" style="margin:0">Статьи «Что такое Buhuchet.kg» нет или она выключена.</p>'}
     <div class="row td-acts"><button class="btn" data-tdgo="mods">${ic('layers','sm')}Все модули</button><button class="btn" data-tdgo="tables">${ic('table','sm')}Таблицы базы</button>${a?`<button class="btn ghost" id="td-aed">${ic('edit','sm')}Изменить статью</button>`:''}<span class="hint" style="margin:0">Тот же текст — в «Базе знаний» → «Статьи» → «О платформе» у всех пользователей. Версия прототипа ${esc(PROTO_VER)}.</span></div></div>`;
   tdHeadBind(body);tdGoBind(body);
-  body.querySelector('.td-pl').onclick=e=>{const b=e.target.closest('[data-plate]');if(!b)return;const k=b.dataset.plate;if(k==='biz'||k==='adm'){TDOC.modf=k;go('tdocs','mods')}else go('tdocs',k==='tbl'?'tables':'api')};
+  body.querySelector('.td-pl').onclick=e=>{const b=e.target.closest('[data-plate]');if(!b)return;const k=b.dataset.plate;if(k==='biz'||k==='adm'){TDOC.modf=k;go('tdocs','mods')}else if(k==='perm')go('kb','arts');else go('tdocs',k==='tbl'?'tables':'api')};
   const ed=$('#td-aed',body);if(ed)ed.onclick=()=>kbArtEditDlg(a)}
 const tdGoBind=el=>$$('[data-tdgo]',el).forEach(b=>b.onclick=()=>go('tdocs',b.dataset.tdgo));
 
@@ -51,12 +51,20 @@ const TD_MOD_API={
   adm:{accounts:x=>/^\/admin\/users\b/.test(x.p),orgs:x=>/^\/admin\/(organizations|leads|org-activity|subscription)/.test(x.p)||/^\/leads\//.test(x.p),reqs:x=>/^\/admin\/requests\b/.test(x.p),
     afiles:x=>/^\/admin\/files\b/.test(x.p),dm:x=>/^\/admin\/dm\b/.test(x.p),pdicts:x=>/^\/admin\/(platform-|tax-ref|dict-requests)/.test(x.p),l10n:x=>/^\/admin\/ui-/.test(x.p)||/^\/l10n\//.test(x.p),
     kb:x=>/^\/(kb|news|landing)\//.test(x.p),kbadm:x=>/^\/admin\/(kb|news|videos|video-views)\b/.test(x.p),tdocs:x=>/^\/admin\/tech-docs\b/.test(x.p),runs:x=>/^\/admin\/runs\b/.test(x.p),tg:x=>/^\/admin\/telegram\b/.test(x.p)}};
+// Раздел ТЗ модуля: «модуль → раздел ТЗ» — единственное, что ведётся вручную (блок 5, пункт 4)
+const TD_TZ_B='Функционал Бизнес → ',TD_TZ_A='Админка → ';
+const TD_TZ={biz:{home:'Модуль «Главная»',cps:'Модуль «Контрагенты»',reports:'Модуль «Отчеты для сдачи»',fin:'Модуль «Финансовые операции по контрагентам»',projects:'Модуль «Проекты контрагентов»',
+    kpi:'Модуль «Показатели контрагентов»',tasks:'Модуль «Задачи»',files:'Модуль «Файловый менеджер»',dm:'Модуль «Витрина данных»',staff:'Модуль «Сотрудники»',dicts:'Модуль «Справочники»',org:'Модуль «Моя организация»',kb:'Модуль «База знаний»'},
+  adm:{accounts:'Модуль учётных записей',orgs:'Модуль организаций',afiles:'Модуль «Файлы»',dm:'Модуль «Витрина данных»',pdicts:'Модуль «Справочники платформы»',l10n:'Модуль «Локализация»',
+    kbadm:'Модуль «База знаний (содержимое)»; Доработки 29.11.2026, блок 6',tdocs:'Модуль «Техническая документация»; Доработки 29.11.2026, блоки 1–5',runs:'Модуль «Запуски»',tg:'Модуль Телеграмм'}};
+const tdTzOf=x=>x.mode==='adm'&&x.m.id==='reqs'?'Доработки 28.11.2026: запросы пользователей администратору':x.mode==='adm'&&x.m.id==='kb'?TD_TZ_B+TD_TZ.biz.kb:(TD_TZ[x.mode]||{})[x.m.id]?(x.mode==='adm'?TD_TZ_A:TD_TZ_B)+TD_TZ[x.mode][x.m.id]:'';
 function tdMods(){if(TDOC.mods)return TDOC.mods;const a=tdApi();
   const one=(m,mode)=>{const f=(TD_MOD_API[mode]||{})[m.id];const ms=f?a.methods.filter(f):[];const tb=[...new Set(ms.flatMap(x=>[...x.r,...x.w]))].sort((p,q)=>COLL.compare((tdTbl(p)||{ru:p}).ru,(tdTbl(q)||{ru:q}).ru));
     let tabs=[];try{tabs=modTabs(m)}catch(e){tabs=[]}
     const art=KB_ARTS.find(x=>x.mod===m.id&&x.active!==false&&(x.aud==='all'||x.aud===(mode==='adm'?'adm':'biz')));
-    const ft=m.feature&&FEATURES.find(x=>x[0]===m.feature);
-    return {k:mode+'.'+m.id,m,mode,modeRu:mode==='adm'?'Админка платформы':'Программа организации',ms,tb,tabs,art,perm:m.perm?tdPermName(m.perm):'',feat:ft?ft[1]:''}};
+    const ft=m.feature&&FEATURES.find(x=>x[0]===m.feature);const x0={m,mode};
+    const steps=KBS.filter(i=>i.active!==false&&kbMod(i)===m.id),vids=VIDEOS.filter(v=>!v.del&&v.mod===m.id&&(v.aud==='all'||v.aud===(mode==='adm'?'adm':'biz')||!v.aud));
+    return {k:mode+'.'+m.id,m,mode,steps,vids,modeRu:mode==='adm'?'Админка платформы':'Программа организации',ms,tb,tabs,art,perm:m.perm?tdPermName(m.perm):'',feat:ft?ft[1]:'',tz:tdTzOf(x0)}};
   return TDOC.mods=[...BIZ.map(m=>one(m,'biz')),...ADM.map(m=>one(m,'adm'))]}
 function tdModsTab(body,fresh){const L=tdMods();const f=TDOC.modf;TDOC.modf='';
   body.innerHTML=`${tdHead()}<div class="note">${ic('info')}<span>Каждый модуль: что в нём делают, какие вкладки, какое право нужно, какие таблицы базы и методы API за ним стоят. Нажмите на строку — откроется описание модуля из «Базы знаний» вместе с технической частью.</span></div><div id="tdg"></div>`;
@@ -71,23 +79,33 @@ function tdModsTab(body,fresh){const L=tdMods();const f=TDOC.modf;TDOC.modf='';
       {key:'tb',label:'Таблиц',type:'int',w:80,num:true,agg:'',val:x=>x.tb.length},
       {key:'api',label:'Методов API',type:'int',w:110,num:true,agg:'',val:x=>x.ms.length},
       {key:'art',label:'Статья в Базе знаний',type:'text',w:240,val:x=>x.art?x.art.t:'',html:x=>x.art?esc(x.art.t):'<span class="pill sm yellow">Нет статьи</span>'},
+      {key:'artu',label:'Статья изменена',type:'datetime',w:150,val:x=>x.art&&x.art._ua||null,html:x=>!x.art?'':x.art._ua?esc(fmtDT(x.art._ua)):'<span class="faint" title="Статья не менялась с первой версии описания">с начала</span>'},
+      {key:'less',label:'Уроков',type:'int',w:90,num:true,agg:'',hide:true,val:x=>x.steps.length},
+      {key:'vid',label:'Видео',type:'int',w:80,num:true,agg:'',hide:true,val:x=>x.vids.length},
+      {key:'tz',label:'Раздел ТЗ',type:'text',w:280,hide:true,val:x=>x.tz},
       {key:'code',label:'Код',type:'text',w:90,hide:true,cls:'mono',val:x=>x.m.id}],
     rows:()=>f?L.filter(x=>x.mode===f):L,searchText:x=>[x.m.title,x.m.short,x.m.desc,x.art?stripTags(x.art.html):''].join(' '),
     title:'t',noun:['модуль','модуля','модулей'],simulateLoad:fresh,open:x=>tdModDlg(x.k),
     actions:x=>[{label:'Открыть описание',icon:'book',run:()=>tdModDlg(x.k)},x.mode==='adm'?{label:'Перейти в модуль',icon:'right',run:()=>go(x.m.id)}:null,x.art?{label:'Изменить статью',icon:'edit',run:()=>kbArtEditDlg(x.art)}:null].filter(Boolean)})}
 function tdModDlg(k,tab){const x=tdMods().find(y=>y.k===k);if(!x)return;MODALS.filter(m=>m.o.td).forEach(m=>m.close());
   openModal({size:'wide',td:1,state:{tab:tab||'about'},render:mm=>{const st=mm.state;
-    const tabs=[['about','Описание','book'],['screen','Экран','layers',x.tabs.length||''],['tbl','Таблицы','db',x.tb.length],['api','API','code',x.ms.length]];
+    const tabs=[['about','Описание','book'],['screen','Экран','layers',x.tabs.length||''],['learn','Уроки и видео','grad',(x.steps.length+x.vids.length)||''],['tbl','Таблицы','db',x.tb.length],['api','API','code',x.ms.length]];
     const scr=kbScreenHtml(x.m.id);
     const b=st.tab==='about'?(x.art?`<div class="kb-art">${kbArtHtml(x.art)}</div>`:`<p style="margin:0;line-height:1.6">${esc(x.m.desc||'')}</p><div class="note yellow">${ic('alert')}<span>Отдельной статьи об этом модуле в «Базе знаний» пока нет. Её можно добавить в «Материалы» → «Статьи».</span></div>`)
       :st.tab==='screen'?(scr?`<div class="kb-art">${scr}</div>`:'<p class="muted" style="margin:0">Описания вкладок и кнопок этого модуля нет.</p>')
+      :st.tab==='learn'?tdModLearn(x)
       :st.tab==='tbl'?(x.tb.length?`<p class="muted" style="margin:0">Таблицы, которые читают и меняют методы API модуля. Нажмите — откроются поля и связи таблицы.</p><div class="td-tbg">${x.tb.map(tdTblBtn2).join('')}</div>`:'<p class="muted" style="margin:0">Методов API, которые обращаются к таблицам, у модуля нет.</p>')
       :(x.ms.length?tdMthList(x.ms.map(m=>[m.id,m.w.length?'w':'r'])):'<p class="muted" style="margin:0">Методов API у модуля в описании нет.</p>');
-    return {title:`${ic(x.m.icon||'right')} ${esc(x.m.title)}`,sub:`${esc(x.modeRu)}${x.perm?' · право «'+esc(x.perm)+'»':''}${x.feat?' · функция «'+esc(x.feat)+'»':''}`,
-      body:`${cardTabs(tabs,st.tab,'tdmt')}<div class="td-b">${b}</div>`,
+    return {title:`${ic(x.m.icon||'right')} ${esc(x.m.title)}`,sub:esc(x.m.desc||''),
+      body:`<div class="kv td-kv"><div><span class="k">Где</span><span class="v">${esc(x.modeRu)}</span></div><div><span class="k">Нужное право</span><span class="v">${esc(x.perm||(x.mode==='adm'?'Администратор платформы':'Без отдельного права'))}</span></div>${x.feat?`<div><span class="k">Включается функцией</span><span class="v">${esc(x.feat)}</span></div>`:''}<div><span class="k">Раздел ТЗ</span><span class="v">${esc(x.tz||'—')}</span></div></div>${cardTabs(tabs,st.tab,'tdmt')}<div class="td-b">${b}</div>`,
       foot:`${x.art?`<button class="btn ghost" id="tdm-ed">${ic('edit','sm')}Изменить статью</button>`:''}<div class="grow"></div>${x.mode==='adm'?`<button class="btn" id="tdm-go">${ic('right','sm')}Перейти в модуль</button>`:''}<button class="btn cta" data-close>Готово</button>`,
       mount(el){bindCardTabs(el,'tdmt',t=>{st.tab=t;mm.draw();const y=el.querySelector('.mb');if(y)y.scrollTop=0});tdDlgBind(el);
         const g=$('#tdm-go',el);if(g)g.onclick=()=>{mm.close();go(x.m.id)};const e=$('#tdm-ed',el);if(e)e.onclick=()=>kbArtEditDlg(x.art)}}}})}
+// Уроки модуля (шаги «Базы знаний») и его видеоинструкции
+function tdModLearn(x){const vs=x.vids;
+  return `<h4>Шаги уроков · ${x.steps.length}</h4>${x.steps.length?`<ol class="td-ul">${x.steps.map(i=>`<li><b>${esc(i.t)}</b> <span class="pill sm ${i.learn?'blue':'faint'}">${i.learn?'Посмотреть':'Сделать'}</span>${i.perm?` <span class="faint">право «${esc(permT(i.perm)||i.perm)}»</span>`:''}${i.w?`<div class="faint">${esc(i.w)}</div>`:''}</li>`).join('')}</ol>`:'<p class="muted" style="margin:0">Шагов уроков по этому модулю нет.</p>'}
+    <h4>Видео · ${vs.length}</h4>${vs.length?`<div class="td-vl">${vs.map(v=>`<div class="row" style="gap:8px;align-items:center">${vidMdBtn(v.id)}<span class="pill sm ${v.status==='Опубликовано'?'green':'faint'}">${esc(v.status||'')}</span></div>`).join('')}</div>`:'<p class="muted" style="margin:0">Видеоинструкций по этому модулю нет.</p>'}
+    <span class="hint">Шаги и видео ведутся в «Материалах» → «Уроки» и «Видео».</span>`}
 // Список методов API: [id, 'r'|'w'|'rw'] → кнопки, открывают карточку метода
 const TD_RW={r:['читает','blue'],w:['меняет','orange'],rw:['читает и меняет','orange']};
 function tdMthList(l){const i=tdIdx();return `<div class="td-ml">${l.map(([id,rw])=>{const m=i.m[id];if(!m)return '';const r=TD_RW[rw]||TD_RW.r;return `<button type="button" class="td-mi" data-tdm="${esc(id)}">${tdMth(m.m)}<span class="mono td-p">${esc(m.p)}</span><span class="pill sm ${r[1]}">${r[0]}</span><span class="faint td-ms">${esc(m.s||'')}</span></button>`}).join('')}</div>`}

@@ -91,6 +91,16 @@ def check():
         elif id_ not in known[kind]:
             errors.append(f'Новость {n["id"]}: ссылка {{k:{kind!r}, id:{id_!r}}} — такого нет (модули: {", ".join(sorted(mods))})')
 
+    # У каждого модуля — статья «Базы знаний» для своего режима (доработки 29.11.2026, блок 5, пункт 7):
+    # из неё «Документация» → «Модули» берёт описание модуля
+    reg = read('src/js/core/registry.js')
+    for mode, aud in (('BIZ', 'biz'), ('ADM', 'adm')):
+        part = re.search(r'const ' + mode + r'=\[(.*?)\n\];', reg, re.S)
+        for mid in re.findall(r"\{id:'([a-z0-9]+)',title:", part.group(1) if part else ''):
+            if not any(a.get('mod') == mid and a.get('active', True) is not False and a.get('aud') in (aud, 'all')
+                       for a in ref.get('kbArticles', [])):
+                errors.append(f'Модуль {mid} ({mode}): нет статьи в refDB.kbArticles (mod={mid!r}, aud {aud!r} или "all")')
+
     # Числа записей против пределов продукта
     for section, limit in PRODUCT_LIMITS.items():
         count = len(ref.get(section) or {})
