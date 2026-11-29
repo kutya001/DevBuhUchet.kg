@@ -443,3 +443,5 @@ body.pub-on .cover{z-index:88}body.pub-on .pop{z-index:89}
   .cal-tb .seg{order:5;flex:1 1 auto;width:auto}.cal-tb [data-cf]{order:6}
 }
 .cal-pop .check-row{padding:3px 0;border:0;min-height:0}
+/* Срез «Отчётов» и «Задач» на весь экран: календарь скрыт, таблица во всю ширину */
+.cal-body.split.sfull{grid-template-columns:minmax(0,1fr)}.cal-body.sfull>.cal-main{display:none}

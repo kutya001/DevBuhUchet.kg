@@ -97,6 +97,7 @@ function calRender(body,place){const st=calState(place);const mob=isMobile();
   else if(view==='day'){from=to=a;title=calDayTitle(a)+' '+a.slice(0,4)}
   else{const m=ym(a);from=m+'-01';to=lastDay(m);title=ymLabel(m).replace(/^./,c=>c.toUpperCase())}
   const split=!!st.sel&&(view==='month'||view==='week');
+  if(!split)st.full=false;
   const nf=calFDef(place)?0:1;
   const head=`<div class="calhead cal-tb"><button class="icon-btn raised" data-cm="-1" aria-label="Назад">${ic('left')}</button><h3>${esc(title)}</h3><button class="icon-btn raised" data-cm="1" aria-label="Вперёд">${ic('right')}</button><button class="btn sm ghost" data-cm="0">Сегодня</button>
     <div class="grow" style="flex:1"></div><div class="seg" role="radiogroup" aria-label="Вид календаря">${CAL_VIEWS.map(([k,l])=>`<button type="button" role="radio" aria-checked="${view===k}" class="${view===k?'on':''}" data-cv="${k}">${l}</button>`).join('')}</div>
@@ -110,7 +111,7 @@ function calRender(body,place){const st=calState(place);const mob=isMobile();
   const homeDef=place==='home'&&!st.sel&&view==='month'&&!mob;
   if(split||homeDef)side=calSliceHtml(place,st.sel||{from:TODAY,to:TODAY,def:true},!homeDef);
   const hint=place==='rep'?`<div class="hint">Сроки уже сдвинуты по производственному календарю КР</div>`:'';
-  body.innerHTML=`<div class="calw" data-place="${place}">${head}<div class="cal-body ${split?'split':''} ${homeDef?'home-def':''} v-${view}">${cal?`<div class="cal-main">${cal}</div>`:''}${side?`<div class="cal-side" id="cal-side-${place}">${side}</div>`:''}</div>${hint}</div>`;
+  body.innerHTML=`<div class="calw" data-place="${place}">${head}<div class="cal-body ${split?'split':''} ${split&&st.full&&!mob?'sfull':''} ${homeDef?'home-def':''} v-${view}">${cal?`<div class="cal-main">${cal}</div>`:''}${side?`<div class="cal-side" id="cal-side-${place}">${side}</div>`:''}</div>${hint}</div>`;
   calMount(body,place,{from,to});
 }
 function calChips(place){const st=calState(place),f=st.f,P=CAL_P[place];if(calFDef(place))return '';const ch=[];
@@ -131,7 +132,7 @@ function calMonthHtml(place,from,to,split,mob){const st=calState(place);const m=
     for(let i=0;i<7;i++){const d=addDays(ws,i);const inM=d.slice(0,7)===m;const list=by[d]||[];const hol=holidayName(d);const sel=st.sel&&d>=st.sel.from&&d<=st.sel.to;
       cells+=`<button class="cday ${isWorking(d)?'':'off'} ${inM||weeks===1?'':'other'} ${d===TODAY?'today':''} ${sel?'sel':''}" data-day="${d}" aria-pressed="${!!sel}" aria-label="${fmtD(d)}: событий ${list.length}"><span class="dn"><span>${+d.slice(8)}</span>${!isWorking(d)&&inM&&!compact?'<span class="faint" style="font-weight:450;font-size:11px">вых.</span>':''}</span>${hol&&inM&&!compact?`<span class="hol" title="${esc(hol)}">${esc(hol)}</span>`:''}<span class="cnts">${calPills(list,compact)}</span></button>`}}
   const strip=mon.length?`<button class="cal-strip" data-mon="${m}">${ic('task','sm')}<b>В течение месяца:</b> ${calPills(mon,false)}</button>`:'';
-  return `${strip}<div class="cal cal-m ${compact?'compact':''}"><div class="dow"></div>${DOW_S.map(d=>`<div class="dow">${d}</div>`).join('')}${cells}</div>${!st.sel&&place!=='home'?'<div class="hint">Нажмите на день, чтобы увидеть его срез: что сдать, оплатить и выполнить.</div>':''}`}
+  return `${strip}<div class="cal cal-m ${compact?'compact':''}"><div class="dow"></div>${DOW_S.map(d=>`<div class="dow">${d}</div>`).join('')}${cells}</div>${weeks===1?'<div class="hint">Листайте полосу пальцем влево и вправо — соседняя неделя.</div>':''}${!st.sel&&place!=='home'?'<div class="hint">Нажмите на день, чтобы увидеть его срез: что сдать, оплатить и выполнить.</div>':''}`}
 // Неделя: семь столбцов; отчёты сгруппированы по виду («ЕН · 14»), задачи и повторы — по одной строке
 function calGroupRows(list){const g={},rows=[];list.forEach(e=>{if(e.k==='due'||e.k==='pay'||e.k==='fc'||e.k==='done'){const key=e.k+(e.over?'!':'')+'|'+(e.r?e.r.t:e.t);(g[key]=g[key]||{k:e.k,over:e.over,t:e.r?e.r.t:e.t,n:0,date:e.date}).n++}else rows.push(e)});
   return Object.values(g).sort((a,b)=>(b.over?1:0)-(a.over?1:0)||b.n-a.n).concat(rows)}
@@ -158,7 +159,7 @@ function calSliceHtml(place,sel,closable){const {from,to}=sel;const st=calState(
   const quick=`<div class="seg cal-q" role="group" aria-label="Быстрый срез">${[['d','Сегодня'],['w','Эта неделя'],['m','Этот месяц']].map(([k,l])=>{const r=calQuick(k);const on=!sel.def&&r.from===from&&r.to===to||sel.def&&k==='d';return `<button type="button" class="${on?'on':''}" data-cq="${k}">${l}</button>`}).join('')}</div>`;
   const hol=from===to&&holidayName(from)?` · <span class="red">${esc(holidayName(from))}</span>`:'';
   const total=ev.length+ov.length;
-  let h=`<div class="cal-sh"><div class="grow" style="min-width:0"><h3>${esc(lbl)}${hol}</h3><div class="muted sm">${total?`${total} ${plural(total,'событие','события','событий')}`:'Событий нет'}</div></div>${closable?`<button class="icon-btn" data-cx aria-label="Закрыть срез" title="Закрыть срез">${ic('x')}</button>`:''}</div>${quick}`;
+  let h=`<div class="cal-sh"><div class="grow" style="min-width:0"><h3>${esc(lbl)}${hol}</h3><div class="muted sm">${total?`${total} ${plural(total,'событие','события','событий')}`:'Событий нет'}</div></div>${closable&&place!=='home'&&!isMobile()?`<button class="icon-btn" data-cfull aria-pressed="${!!st.full}" aria-label="${st.full?'Свернуть срез':'На весь экран'}" title="${st.full?'Свернуть срез: снова показать календарь':'На весь экран: таблица среза во всю ширину'}">${ic(st.full?'minimize':'maximize')}</button>`:''}${closable?`<button class="icon-btn" data-cx aria-label="Закрыть срез" title="Закрыть срез">${ic('x')}</button>`:''}</div>${quick}`;
   const canAdd=feat('tasks')&&can('tasksCreate')&&from===to&&place!=='rep';
   if(canAdd)h+=`<button class="btn sm cal-add" data-cadd="${from}">${ic('plus','sm')}Поставить задачу на этот день</button>`;
   if(place==='rep'){h+=calSecRepGrid(place,ev,ov,from,to);return h}
@@ -213,7 +214,8 @@ function calMount(body,place,{from,to}){const st=calState(place);const rer=()=>r
     if(b=e.target.closest('[data-cv]')){st.view=b.dataset.cv;if(st.view==='day'&&st.sel)st.anchor=st.sel.from;if(st.view==='day'||st.view==='list')st.sel=null;calSave(place,st);rer();return}
     if(b=e.target.closest('[data-cf]')){calFilterPop(b,place);return}
     if(b=e.target.closest('[data-cfr]')){st.f=Object.assign(st.f,{kinds:CAL_P[place].on.slice(),who:'all',emp:'',cp:'',rt:'',cat:'',over:false});calSave(place,st);rer();return}
-    if(b=e.target.closest('[data-cx]')){st.sel=null;rer();return}
+    if(b=e.target.closest('[data-cx]')){st.sel=null;st.full=false;rer();return}
+    if(b=e.target.closest('[data-cfull]')){st.full=!st.full;rer();return}
     if(b=e.target.closest('[data-cq]')){if(st.view==='day'&&b.dataset.cq==='d'){st.anchor=TODAY;rer();return}const r=calQuick(b.dataset.cq);st.sel=r;st.anchor=r.from;if(st.view==='day'||st.view==='list')st.view='month';rer();return}
     if(b=e.target.closest('[data-cadd]')){taskDlg(null,{date:b.dataset.cadd});return}
     if(b=e.target.closest('[data-cl]')){e.preventDefault();e.stopPropagation();calOpenList(b.dataset.cl,b.dataset.from,b.dataset.to);return}
@@ -227,6 +229,13 @@ function calMount(body,place,{from,to}){const st=calState(place);const rer=()=>r
       if(st.view==='list'){st.view='month';st.anchor=d;st.sel={from:d,to:d};rer();calSideFocus(body);return}
       st.sel=st.sel&&st.sel.from===d&&st.sel.to===d?null:{from:d,to:d};rer();calSideFocus(body);return}
   };
+  // Телефон: листание пальцем — полоса недели со срезом сдвигается на неделю, без среза — месяц или неделя, как стрелки
+  const cm=$('.cal-main',body);if(cm&&isMobile()&&(st.view==='month'||st.view==='week')){let x0=null,y0=0;
+    cm.addEventListener('touchstart',e=>{if(e.touches.length>1){x0=null;return}x0=e.touches[0].clientX;y0=e.touches[0].clientY},{passive:true});
+    cm.addEventListener('touchend',e=>{if(x0==null)return;const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;x0=null;
+      if(Math.abs(dx)<50||Math.abs(dy)>Math.abs(dx)*.7)return;const k=dx<0?1:-1;
+      if(st.view==='month'&&st.sel){const one=st.sel.from===st.sel.to;const f=one?addDays(st.sel.from,7*k):addDays(calWeekStart(st.sel.from),7*k);st.sel={from:f,to:one?f:addDays(f,6)};st.anchor=f;rer();return}
+      const b=body.querySelector(`[data-cm="${k}"]`);b&&b.click()},{passive:true})}
   body.querySelector('.calw').onkeydown=e=>{if(e.key==='Enter'&&e.target.matches('.li'))e.target.click();if(e.key==='Escape'&&st.sel){st.sel=null;rer()}};
 }
 const calSideFocus=body=>{const s=$('.cal-side',document);if(s&&isMobile())s.scrollIntoView({block:'nearest',behavior:RMQ()?'auto':'smooth'})};
