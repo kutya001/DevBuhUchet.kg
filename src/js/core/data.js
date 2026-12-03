@@ -595,6 +595,10 @@ const t=(e.indicators||[]).find(x=>x.name==='ФОТ');
     if(s0&&s1){if(s0.t==='Открыть «Подробнее о виде» и ссылку на закон')s0.t=s1.t;if(s0.w==='В окне отчёта под названием — «Подробнее о виде»: описание вида, налоги и строка «Закон» со ссылкой на статью.')s0.w=s1.w}
     const h0=(R.kbShows||[]).find(x=>x.id==='sh-rtype'),h1=(r.kbShows||[]).find(x=>x.id==='sh-rtype');
     if(h0&&h1){const i0=(h0.items||[]).findIndex(x=>x.s==='#rc-type'&&x.t==='«Подробнее о виде»'),n=(h1.items||[]).find(x=>x.s==='#rc-type');if(i0>=0&&n)h0.items[i0]=structuredClone(n)}}
+  // Доработки 03.12.2026, часть Б, блок 2: новое право «Массово изменять параметры контрагентов» — после «Отправлять в архив…»; заранее только у владельца
+  if(!db.meta.bulk0312){db.meta.bulk0312=1;const ps=db.ref.permissions,np=(r.permissions||[]).find(x=>x.id==='cpBulk');
+    if(Array.isArray(ps)&&np&&!ps.some(x=>x.id==='cpBulk')){const i=ps.findIndex(x=>x.id==='cpArchive');ps.splice(i<0?ps.length:i+1,0,structuredClone(np))}
+    const ow=(db.roles||[]).find(x=>x.id==='owner');if(ow&&Array.isArray(ow.perms)&&!ow.perms.includes('cpBulk'))ow.perms.push('cpBulk')}
   if(db.organization&&db.organization.payFirst==null)db.organization.payFirst=true;
   if(db.organization&&db.organization.repConfirm==null)db.organization.repConfirm=true;
   if(db.organization&&db.organization.taskConfirm==null)db.organization.taskConfirm=true;
