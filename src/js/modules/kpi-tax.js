@@ -30,10 +30,12 @@ function kRevPct(r){const a=assignOfT(CPM[r.cp],r.t)||{};if(r.t==='nds')return '
 function kTaxFld(r,id){return kTaxAny(r)?`<div class="fld full ktx" data-ktx="${id}">${kTaxHtml(r)}</div>`:''}
 /* ═════════════ Взнос ИП за себя (доработки 04.12.2026) ═════════════
    У ИП в окнах «Сумма к уплате» и «Сдан» отчётов «Соцфонд» (soc) и «Взносы ИП (полис)» (socip): ставка × среднемесячная зарплата района или города
-   по УГНС контрагента на первый день каждого месяца отчёта — из справочника платформы «Среднемесячная зарплата по районам и городам» (DICT.avgWage).
+   по УГНС контрагента на первый день каждого месяца отчёта — из справочника платформы «Среднемесячная зарплата по районам и городам» (refDB avgWages, ставка — ipSelfRates;
+   начальный набор — патч темы «Налоги» tz/data/avg-wage-patch-2026-12-04.json). Пустая сумма (null) — значения нет.
    От показателей не зависит. У «Соцфонда» — галочка «Учитывать взнос ИП за себя» (снята, если ИП назначен полис), взнос прибавляется к страховым взносам. */
 const IPS_TYPES=['soc','socip'];
-const awDict=()=>DICT.avgWage||{items:[],rates:[]};
+const AW_ITEMS=DB.ref.avgWages||(DB.ref.avgWages=[]),AW_RATES=DB.ref.ipSelfRates||(DB.ref.ipSelfRates=[]);
+const awDict=()=>({items:AW_ITEMS,rates:AW_RATES});
 const ipsOn=r=>!isAdmin()&&!!r&&IPS_TYPES.includes(r.t)&&!!CPM[r.cp]&&formEnd(CPM[r.cp])==='ip'&&kRepMs(r).length>0&&r.status!=='Не требуется'&&!r.superseded;
 const kTaxAny=r=>kTaxOk(r)||ipsOn(r);
 const ipsPolis=c=>(c.assign||[]).some(a=>a.t==='socip'&&!a.to);
@@ -45,12 +47,17 @@ function ipsCalc(r){const c=CPM[r.cp],ms=kRepMs(r),A=awDict();
   const u=c.ugns&&DICT.ugns.items.find(x=>ugK(x)===c.ugns);if(!u)return {err:'Укажите УГНС в карточке контрагента — тогда появится расчёт взноса ИП'};
   const last=(a,d)=>a.filter(x=>x.from&&x.from<=d).sort((x,y)=>x.from<y.from?1:-1)[0];const rows=[];
   for(const m of ms){const d=m+'-01';const w=last((A.items||[]).filter(x=>x.active!==false&&(x.ugns||[]).includes(u.id)),d);
-    if(!w)return {err:`Нет среднемесячной зарплаты для «${u.short}» на ${ymLabel(m)} — сумму впишите сами`};
-    const p=last(A.rates||[],d);if(!p)return {err:`Нет ставки взноса ИП за себя на ${ymLabel(m)} — сумму впишите сами`};
-    rows.push({m,w,p,amt:w.amount*p.pct/100})}
+    if(!w||w.sum==null)return {err:`Нет среднемесячной зарплаты для «${w?w.place:u.short}» на ${ymLabel(m)} — сумму впишите сами`};
+    const p=last(A.rates||[],d);if(!p||p.rate==null)return {err:`Нет ставки взноса ИП за себя на ${ymLabel(m)} — сумму впишите сами`};
+    rows.push({m,w,p,amt:w.sum*p.rate/100,old:w.from.slice(0,4)<m.slice(0,4)})}
   return {rows,amt:Math.round(rows.reduce((a,x)=>a+x.amt,0))}}
 function ipsTxt(x){const g=new Map();x.rows.forEach(o=>{const k=o.w.id+'|'+o.p.from;if(!g.has(k))g.set(k,{w:o.w,p:o.p,n:0});g.get(k).n++});
-  return [...g.values()].map(o=>`${awPct(o.p.pct)} % от ${som(o.w.amount)}, ${o.w.place}, с ${fmtD(o.w.from>o.p.from?o.w.from:o.p.from)}${x.rows.length>1?` × ${o.n} мес.`:''}`).join('; ')}
+  return [...g.values()].map(o=>`${awPct(o.p.rate)} % от ${som(o.w.sum)}, ${o.w.place}, с ${fmtD(o.w.from>o.p.from?o.w.from:o.p.from)}${x.rows.length>1?` × ${o.n} мес.`:''}`).join('; ')}
+// Пометки под строкой: значение прошлого года, «сверить», патент
+function ipsNotes(r,x){const c=CPM[r.cp],o=x.rows.find(z=>z.old),n=[];
+  if(o)n.push(`Значение на ${o.m.slice(0,4)} год не задано — посчитано по значению ${o.w.from.slice(0,4)} года, проверьте`);
+  if([c.regime,c.regime2].includes('Патент'))n.push('У ИП на патенте полис берётся на срок каждого патента: месячная сумма / 30 × дни — сумму проверьте');
+  return n}
 const ktxGo=(k,l)=>`<button type="button" class="btn sm" data-ktx-go="${k}">${ic('download','sm')}${l||'Подставить'}</button>`;
 // Расчёт «Сотрудники» у «Соцфонда» по показателям: есть ли он целиком (для кнопки «Подставить в сумму»)
 function kSocX(r){if(!kTaxOk(r)||r.t!=='soc'||!kTaxInd('fot'))return null;const c=CPM[r.cp],ms=kRepMs(r),B=kTaxBase(c,'fot',ms);if(B.miss.length)return null;const x=kTaxSoc(c,ms,B,kTaxBase(c,'emp',ms));return x.err?null:x}
@@ -60,7 +67,7 @@ function ipsHtml(r){const c=CPM[r.cp],x=ipsCalc(r),soc=r.t==='soc',on=ipsChk(r);
   // Кнопка: у полиса — всегда; у «Соцфонда» — когда нет расчёта по сотрудникам: без работников подставляется сам, с работниками — подсказка
   const emp=(c.bases||[]).includes('employees');let go='',tip='';
   if(!soc)go=ktxGo('ips','Подставить в сумму');else if(on&&!kSocX(r)){if(emp)tip='Взносы и подоходный налог по сотрудникам впишите сами и прибавьте взнос ИП к страховым взносам';else go=ktxGo('ips','Подставить в сумму')}
-  return h+`<div class="ktx-row ${soc&&!on?'faint':''}"><span class="grow">Взнос ИП за себя ≈ <b>${som(x.amt)}</b><span class="hint" style="margin:0">${esc(ipsTxt(x))}${x.rows.some(o=>o.w.verify)?' · значение ещё сверяется':''}</span></span>${go}</div>${tip?`<div class="hint" style="margin:0">${esc(tip)}</div>`:''}<div class="hint" style="margin:0">Освобождения (пенсионеры, инвалидность I–II группы) и ставка 3 % для торговых мест на рынках не учтены</div></div>`}
+  return h+`<div class="ktx-row ${soc&&!on?'faint':''}"><span class="grow">Взнос ИП за себя ≈ <b>${som(x.amt)}</b><span class="hint" style="margin:0">${esc(ipsTxt(x))}${x.rows.some(o=>o.w.verify)?' · значение из справочника с пометкой «сверить»':''}</span></span>${go}</div>${ipsNotes(r,x).map(t=>`<div class="hint" style="margin:0">${ic('alert','sm')} ${esc(t)}</div>`).join('')}${tip?`<div class="hint" style="margin:0">${esc(tip)}</div>`:''}<div class="hint" style="margin:0">Освобождения (пенсионеры, инвалидность I–II группы) и ставка 3 % для торговых мест на рынках не учтены</div></div>`}
 function kTaxHtml(r){return (kTaxOk(r)?kTaxHtml0(r):'')+(ipsOn(r)?ipsHtml(r):'')}
 function kTaxHtml0(r){const c=CPM[r.cp],ms=kRepMs(r),need=kTaxNeed(r),ed=kCanEdit(c),main=need[0];
   let h=`<div class="ktx-h">${ic('gauge','sm')}<b>Расчёт по показателям</b><span class="hint" style="margin:0">${esc(r.phuman)} · ${main==='fot'?'ФОТ — база подоходного налога и взносов':'выручка — база налога'}</span></div>`;
