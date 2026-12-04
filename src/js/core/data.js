@@ -606,6 +606,11 @@ const t=(e.indicators||[]).find(x=>x.name==='ФОТ');
     const U=R.kbUi||{},RU=r.kbUi||{},k='Отметить сданным';
     if(U.buttons&&U.buttons[k]==='Ставит статус «Сдан»: укажите дату сдачи, сумму к уплате и при необходимости приложите файл.'&&RU.buttons)U.buttons[k]=RU.buttons[k];
     if(U.acts&&U.acts[k]==='Ставит статус «Сдан»: дата, сумма к уплате, файл.'&&RU.acts)U.acts[k]=RU.acts[k]}
+  // Доработки 04.12.2026 (взнос ИП за себя): справочник «Среднемесячная зарплата по районам и городам», его вкладка в группах справочников и статья a8 — из refDB.json, если их не меняли
+  if(!db.meta.ips0412){db.meta.ips0412=1;const R=db.ref;if(R.dictionaries&&!R.dictionaries.avgWage&&r.dictionaries&&r.dictionaries.avgWage)R.dictionaries.avgWage=structuredClone(r.dictionaries.avgWage);
+    const g=(R.dictGroups||[]).find(x=>x.group==='Налоги и отчёты'),rg=(r.dictGroups||[]).find(x=>x.group==='Налоги и отчёты'),nt=rg&&rg.tabs.find(x=>x.tab==='Среднемесячная зарплата');
+    if(g&&nt&&!g.tabs.some(x=>x.tab===nt.tab)){const i=g.tabs.findIndex(x=>x.tab==='Акты и редакции');g.tabs.splice(i<0?g.tabs.length:i+1,0,structuredClone(nt))}
+    const a=(R.kbArticles||[]).findIndex(x=>x.id==='a8'),b=(r.kbArticles||[]).find(x=>x.id==='a8');if(b&&a>=0&&R.kbArticles[a]._ua==='2026-12-04 10:56')R.kbArticles[a]=structuredClone(b)}
   if(db.organization&&db.organization.payFirst==null)db.organization.payFirst=true;
   if(db.organization&&db.organization.repConfirm==null)db.organization.repConfirm=true;
   if(db.organization&&db.organization.taskConfirm==null)db.organization.taskConfirm=true;
