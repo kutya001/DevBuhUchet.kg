@@ -54190,6 +54190,19 @@
     "arts": 9,
     "vid": 4
    }
+  },
+  {
+   "login": "a.kasymova",
+   "fio": "Касымова Айгуль",
+   "org": null,
+   "role": "Администратор платформы",
+   "lastIn": "вчера",
+   "active": true,
+   "_cb": "admin",
+   "_ca": "2025-06-02 10:00",
+   "_ub": "admin",
+   "_ua": "2025-06-02 10:00",
+   "short": "Айгуль К."
   }
  ],
  "dictRequests": [

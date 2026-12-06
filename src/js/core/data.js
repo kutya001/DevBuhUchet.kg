@@ -623,6 +623,10 @@ const t=(e.indicators||[]).find(x=>x.name==='ФОТ');
   // Доработки 05.12.2026 (замечания к v195: кнопки шагов в плитках сумм карточки, массовая смена ответственного): статьи a8, a9 и показы sh-submit, sh-pay из refDB.json, если их не меняли
   if(!db.meta.tiles0512){db.meta.tiles0512=1;const R=db.ref;[['a8','2026-12-06 00:30'],['a9','2026-12-06 00:30']].forEach(([id,u])=>{const a=(R.kbArticles||[]).findIndex(x=>x.id===id),b=(r.kbArticles||[]).find(x=>x.id===id);if(b&&a>=0&&R.kbArticles[a]._ua===u)R.kbArticles[a]=structuredClone(b)});
     ['sh-submit','sh-pay'].forEach(id=>{const a=(R.kbShows||[]).findIndex(x=>x.id===id),b=(r.kbShows||[]).find(x=>x.id===id);if(b&&a>=0&&/линией шагов|На линии шагов|у шага «Оплата»/.test(JSON.stringify(R.kbShows[a])))R.kbShows[a]=structuredClone(b)})}
+  // Исправления по аудиту 06.12.2026 (ТЗ ed315): П11 — стоимость проекта 0 становится «не задана»; П7 — у прежних списаний в бонус получатель фиксируется; П5 — шаблон «Укажите сумму к уплате»
+  if(!db.meta.audit0612){db.meta.audit0612=1;(db.projects||[]).forEach(p=>{if(p.plan===0)p.plan=null});
+    const cr=Object.fromEntries((db.contractors||[]).map(c=>[c.id,c.resp]));(db.moneyOps||[]).forEach(o=>{if(o.kind==='bonus'&&!o.bonusTo){const to=o.holder&&o.holder!=='org'?o.holder:cr[o.cp];if(to)o.bonusTo=to}});
+    ['messageTemplates','templateNotes'].forEach(k=>{const x=db.ref&&db.ref[k];if(x&&r[k]&&x.tgNoSum==null&&r[k].tgNoSum!=null)x.tgNoSum=r[k].tgNoSum})}
   if(db.organization&&db.organization.payFirst==null)db.organization.payFirst=true;
   // Доработки 05.12.2026, П3 (ТЗ ed309): «Статус «В работе» у отчётов» включён, если такие отчёты уже есть; «Частичная оплата налога» — выключена
   if(db.organization&&db.organization.workSt==null)db.organization.workSt=(db.reports||[]).some(x=>x.status==='В работе'&&!x.superseded);
