@@ -627,6 +627,13 @@ const t=(e.indicators||[]).find(x=>x.name==='ФОТ');
   if(!db.meta.audit0612){db.meta.audit0612=1;(db.projects||[]).forEach(p=>{if(p.plan===0)p.plan=null});
     const cr=Object.fromEntries((db.contractors||[]).map(c=>[c.id,c.resp]));(db.moneyOps||[]).forEach(o=>{if(o.kind==='bonus'&&!o.bonusTo){const to=o.holder&&o.holder!=='org'?o.holder:cr[o.cp];if(to)o.bonusTo=to}});
     ['messageTemplates','templateNotes'].forEach(k=>{const x=db.ref&&db.ref[k];if(x&&r[k]&&x.tgNoSum==null&&r[k].tgNoSum!=null)x.tgNoSum=r[k].tgNoSum})}
+  // Оплаты за обслуживание 2025 года без ставки 2025 года: ставка с первого оплаченного месяца, первый месяц — по правилу «первый месяц» (v197; иначе по правилу v196 весь год уходит в аванс)
+  if(!db.meta.fee2025){db.meta.fee2025=1;const F=(db.feePayments||[]).filter(f=>!f.del&&f.month&&f.month<'2026-01'&&!(f.alloc&&f.alloc.length));
+    (db.contractors||[]).forEach(c=>{if(c.kind==='oneoff'||!c.tariffs||c.tariffs.some(t=>t.from<'2026-01'))return;const mine=F.filter(f=>f.cp===c.id);if(!mine.length)return;
+      const by={};mine.forEach(f=>{by[f.month]=(by[f.month]||0)+f.amount});const ms=Object.keys(by).sort(),first=ms[0];const cnt={};ms.forEach(m=>{cnt[by[m]]=(cnt[by[m]]||0)+1});
+      const amt=+Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0];c.tariffs.unshift({amount:amt,from:first,by:'e1',at:first+'-01',note:'Ставка на 2025 год',per:'M'});
+      if(first===c.start.slice(0,7)&&c.start.slice(8)!=='01'&&c.first==='prorate'){const days=+lastDay(first).slice(8),left=days-(+c.start.slice(8))+1,pr=Math.round(amt*left/days);mine.filter(f=>f.month===first).forEach((f,i)=>{f.amount=i?0:pr});by[first]=pr}
+      c.feePaid=c.feePaid||{};ms.forEach(m=>{c.feePaid[m]=by[m]})})}
   if(db.organization&&db.organization.payFirst==null)db.organization.payFirst=true;
   // Доработки 05.12.2026, П3 (ТЗ ed309): «Статус «В работе» у отчётов» включён, если такие отчёты уже есть; «Частичная оплата налога» — выключена
   if(db.organization&&db.organization.workSt==null)db.organization.workSt=(db.reports||[]).some(x=>x.status==='В работе'&&!x.superseded);
