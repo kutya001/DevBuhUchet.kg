@@ -645,7 +645,7 @@ const t=(e.indicators||[]).find(x=>x.name==='ФОТ');
     (db.contractors||[]).forEach(c=>{if(c.kind==='oneoff'||!c.tariffs||c.tariffs.some(t=>t.from<'2026-01'))return;const mine=F.filter(f=>f.cp===c.id);if(!mine.length)return;
       const by={};mine.forEach(f=>{by[f.month]=(by[f.month]||0)+f.amount});const ms=Object.keys(by).sort(),first=ms[0];const cnt={};ms.forEach(m=>{cnt[by[m]]=(cnt[by[m]]||0)+1});
       const amt=+Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0];c.tariffs.unshift({amount:amt,from:first,by:'e1',at:first+'-01',note:'Ставка на 2025 год',per:'M'});
-      if(first===c.start.slice(0,7)&&c.start.slice(8)!=='01'&&c.first==='prorate'){const days=+lastDay(first).slice(8),left=days-(+c.start.slice(8))+1,pr=Math.round(amt*left/days);mine.filter(f=>f.month===first).forEach((f,i)=>{f.amount=i?0:pr});by[first]=pr}
+      if(first===c.start.slice(0,7)&&c.start.slice(8)!=='01'&&c.first==='prorate'){const days=new Date(+first.slice(0,4),+first.slice(5,7),0).getDate(),left=days-(+c.start.slice(8))+1,pr=Math.round(amt*left/days);mine.filter(f=>f.month===first).forEach((f,i)=>{f.amount=i?0:pr});by[first]=pr}
       c.feePaid=c.feePaid||{};ms.forEach(m=>{c.feePaid[m]=by[m]})})}
   // Витрина «Должники» (dt07): аванс за обслуживание закрывает долг месяцев по порядку, как в карточке (П3, v199); шаблон, который меняли, не трогаем
   if(!db.meta.dm0712){db.meta.dm0712=1;const n=(r.dmTemplates||[]).find(x=>x.id==='dt07'),o=((db.ref&&db.ref.dmTemplates)||[]).find(x=>x.id==='dt07'&&x.src==='system');
