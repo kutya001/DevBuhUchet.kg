@@ -154,8 +154,10 @@ function assignTypes(c,ids,from,rates,fixed,quiet,cfgs,pausedOnly){ids.forEach(i
   // Разовый вид — отчёты только через «Разовый отчёт»; у отключённого вида новые отчёты не создаются
   if(t.oneOff||t.active===false){if(!quiet)log('cp',c.id,`Назначен отчёт: ${t.name}${t.oneOff?' (разовый: создаётся через «Разовый отчёт»)':''}`,c.id);return}
   // за периоды, когда контрагент не обслуживался ни одного месяца, отчёты не создаются (ТЗ; решение заказчика 30.10.2026, продукт п. В-12)
-  periodList(t).filter(p=>pend(t,p)>=TODAY.slice(0,8)+'01'||t.per!=='M').filter(p=>!a.until||ym(pstart(t,p))<=a.until).forEach(p=>{if(t.per==='M'&&pstart(t,p)<TODAY.slice(0,8)+'01')return;const svc=c.kind==='oneoff'||pInService(c,t,p);{const ex=REPORTS.find(r=>r.cp===c.id&&r.t===id&&r.pkey===pstart(t,p)&&!r.superseded);if(ex){if(ex.status==='Не требуется'&&!ex.subDate&&ex.due>=TODAY&&!c.archived&&svc&&(!pausedOnly||ex._paused)){ex.status='К сдаче';delete ex._paused;log('r',ex.id,'Статус: Не требуется → К сдаче (назначение восстановлено)',c.id)}return}}
-    if(t.per!=='M'&&dueOf(t,p).due<TODAY)return;if(!svc)return;REPORTS.push(makeReport(c,t,p,a.resp||c.resp))});
+  periodList(t).filter(p=>pend(t,p)>=TODAY.slice(0,8)+'01'||t.per!=='M').filter(p=>!a.until||ym(pstart(t,p))<=a.until).forEach(p=>{if(t.per==='M'&&pstart(t,p)<TODAY.slice(0,8)+'01')return;const svc=c.kind==='oneoff'||pInService(c,t,p);
+    // основное место и каждое место учёта, где вид сдаётся в этом периоде (доработки 11.12.2026): контрагент + вид + период + место = один отчёт
+    [null,...plsFor(c,t,p).map(x=>x.id)].forEach(pl=>{{const ex=REPORTS.find(r=>r.cp===c.id&&r.t===id&&r.pkey===pstart(t,p)&&samePl(r,pl)&&!r.superseded);if(ex){if(ex.status==='Не требуется'&&!ex.subDate&&ex.due>=TODAY&&!c.archived&&svc&&(!pausedOnly||ex._paused)){ex.status='К сдаче';delete ex._paused;log('r',ex.id,'Статус: Не требуется → К сдаче (назначение восстановлено)',c.id)}return}}
+    if(t.per!=='M'&&dueOf(t,p).due<TODAY)return;if(!svc)return;REPORTS.push(makeReport(c,t,p,a.resp||c.resp,pl))})});
   if(!quiet)log('cp',c.id,`Назначен отчёт: ${t.name}${perOwn(t)?', '+PER_LABEL[t.per].toLowerCase()+', '+ruleText(t):''}`,c.id)})}
 function perOfYm(t,k){const[y,mo]=k.split('-').map(Number);return t.per==='M'?{y,m:mo}:t.per==='Q'?{y,q:Math.ceil(mo/3)}:t.per==='H'?{y,h:Math.ceil(mo/6)}:{y}}
 /* Срок по статусу (ТЗ «Налоговые льготы и особые статусы» → «Меняет сроки»): при установке или снятии статуса несданные отчёты пересчитываются,
@@ -202,7 +204,7 @@ const MX_BACK={M:12,Q:4,H:2,Y:2};
 const perPrev=(t,p)=>t.per==='M'?(p.m>1?{y:p.y,m:p.m-1}:{y:p.y-1,m:12}):t.per==='Q'?(p.q>1?{y:p.y,q:p.q-1}:{y:p.y-1,q:4}):t.per==='H'?(p.h>1?{y:p.y,h:1}:{y:p.y-1,h:2}):{y:p.y-1};
 function mxPast(c,t){const out=[];let p=perOfYm(t,ym(TODAY));for(let i=0;i<(MX_BACK[t.per]||0);i++){p=perPrev(t,p);if(c.start&&c.kind!=='oneoff'&&pend(t,p)<c.start)break;if(!(t.skipQ&&t.skipQ.includes(p.q)))out.push(p)}return out}
 // Какие отчёты появятся: прошлые (с выбранного по ближайший прошлый, кроме уже созданных и периодов без обслуживания) и те, что назначение создаёт само
-function mxWill(c,t,past){const a={t:t.id,from:TODAY,to:null,resp:null},te=tEff(t,a,c),has=p=>REPORTS.some(r=>r.cp===c.id&&r.t===t.id&&r.pkey===pstart(te,p)&&!r.superseded),svc=p=>c.kind==='oneoff'||pInService(c,te,p);
+function mxWill(c,t,past){const a={t:t.id,from:TODAY,to:null,resp:null},te=tEff(t,a,c),has=p=>REPORTS.some(r=>r.cp===c.id&&r.t===t.id&&r.pkey===pstart(te,p)&&!r.pl&&!r.superseded),svc=p=>c.kind==='oneoff'||pInService(c,te,p);
   const old=past.slice().reverse().filter(p=>!has(p)&&svc(p));const seen=new Set(old.map(p=>pstart(te,p)));
   const now=periodList(te).filter(p=>{const s=pstart(te,p);if(seen.has(s)||has(p)||!svc(p))return false;if(te.per==='M')return s>=TODAY.slice(0,8)+'01';return dueOf(te,p).due>=TODAY});
   return {te,old,now}}
@@ -225,7 +227,7 @@ function mxAsgDlg(c,t,done){const past=mxPast(c,t);const st={k:'cur',from:past.l
         el.onkeydown=e=>{if(e.key==='Enter'&&!e.target.closest('textarea,button')){e.preventDefault();$('#mx-ok',el).click()}};
         $('#mx-ok',el).onclick=()=>{const old=chosen(),w=mxWill(c,t,old);const from=st.k==='old'&&old.length?st.from:TODAY;
           assignTypes(c,[t.id],from,null,null,true);const a=c.assign.find(x=>x.t===t.id&&!x.to),te=tEff(t,a,c);let n=0;
-          w.old.forEach(p=>{if(REPORTS.some(r=>r.cp===c.id&&r.t===t.id&&r.pkey===pstart(te,p)&&!r.superseded))return;const r=born(makeReport(c,te,p,a.resp||c.resp));
+          w.old.forEach(p=>{if(REPORTS.some(r=>r.cp===c.id&&r.t===t.id&&r.pkey===pstart(te,p)&&!r.pl&&!r.superseded))return;const r=born(makeReport(c,te,p,a.resp||c.resp));
             if(st.mark){Object.assign(r,{status:'Сдан',subDate:r.dueBase,subAt:nowStamp(),subBy:S.me,confAt:nowStamp(),confBy:S.me,confNote:'Прошлый период отмечен при назначении'});r.sum=r.sum??0;r.paid=r.sum||0}
             REPORTS.push(r);n++;log('r',r.id,st.mark?`Создан за прошлый период и отмечен сданным${repConfOn()?' и подтверждённым':''} при назначении`:'Создан за прошлый период при назначении',c.id)});
           const since=st.k==='old'&&old.length?(t.per==='M'?ymG(ym(st.from)):`периода «${phuman(t,old[old.length-1])}»`):'';
@@ -283,7 +285,7 @@ function maRow(c,t,st){const a=c.assign.find(a=>a.t===t.id&&!a.to),why=compatibl
   return {k:'chg',since,a,old:w.old,w:{te:w.te,old:w.old,now:[]}}}
 // Создать отчёты за прошлые периоды (как в окне сетки); mark — сразу «Сдан» и подтверждён
 function maMake(c,t,a,ps,mark){const te=tEff(t,a,c);let n=0;
-  ps.forEach(p=>{if(REPORTS.some(r=>r.cp===c.id&&r.t===t.id&&r.pkey===pstart(te,p)&&!r.superseded))return;const r=born(makeReport(c,te,p,a.resp||c.resp));
+  ps.forEach(p=>{if(REPORTS.some(r=>r.cp===c.id&&r.t===t.id&&r.pkey===pstart(te,p)&&!r.pl&&!r.superseded))return;const r=born(makeReport(c,te,p,a.resp||c.resp));
     if(mark){Object.assign(r,{status:'Сдан',subDate:r.dueBase,subAt:nowStamp(),subBy:S.me,confAt:nowStamp(),confBy:S.me,confNote:'Прошлый период отмечен при назначении'});r.sum=r.sum??0;r.paid=r.sum||0}
     REPORTS.push(r);n++;log('r',r.id,mark?`Создан за прошлый период и отмечен сданным${repConfOn()?' и подтверждённым':''} при массовом назначении`:'Создан за прошлый период при массовом назначении',c.id)});return n}
 function massAssignDlg(){
@@ -429,7 +431,7 @@ function cpParamsDlg(cs0,done){const cs=cs0.filter(c=>seeAll('cps')||c.resp===S.
         $('#cb-next',el).onclick=()=>{rd();let ok=true;defs.forEach(d=>{const v=st.v[d.k];if(!v||!d.bad)return;const b=d.bad(st.x,v);setErr(el,'cb-'+d.k,b?b[1]:'');if(b)ok=false});
           if(needWhy()&&!st.why.trim()){ok=false;setErr(el,'cb-why','Укажите причину')}if(!ok)return;st.step=2;m.draw()}}}}});
 }
-function allocText(o){const p=(o.alloc||[]).map(x=>{const r=REPORTS.find(y=>y.id===x.r);return r?`${T[r.t].short} ${r.plabel} — ${fmtM(x.a,false)}`:''}).filter(Boolean);(o.feeAlloc||[]).forEach(x=>p.push(`обслуживание ${ymLabel(x.m)} — ${fmtM(x.a,false)}`));const adv=advOf(o);if(adv>0&&p.length)p.push(`аванс — ${fmtM(adv,false)}`);return p.join('; ')}
+function allocText(o){const p=(o.alloc||[]).map(x=>{const r=REPORTS.find(y=>y.id===x.r);return r?`${repTitle(r)} ${r.plabel} — ${fmtM(x.a,false)}`:''}).filter(Boolean);(o.feeAlloc||[]).forEach(x=>p.push(`обслуживание ${ymLabel(x.m)} — ${fmtM(x.a,false)}`));const adv=advOf(o);if(adv>0&&p.length)p.push(`аванс — ${fmtM(adv,false)}`);return p.join('; ')}
 const advOf=o=>Math.max(0,o.amount-(o.alloc||[]).reduce((a,x)=>a+x.a,0));
 /* Поступление от контрагента: одна общая сумма + детализация по отчётам (и, если нужно, за обслуживание) */
 function inDlg(c0,edit,pre){
@@ -460,7 +462,7 @@ function inDlg(c0,edit,pre){
       ${fld('Общая сумма, сом',inp('in-sum',fv(st.total),'inputmode="decimal" class="inp tnum" placeholder="15 000"'),{req:true,id:'in-sum'})}${fld('Дата',inp('in-date',st.date,`type="date" max="${TODAY}"`),{req:true,id:'in-date'})}</div>
     <div class="box flat"><h3>За что эти деньги<span class="grow"></span><button class="btn sm" id="in-auto" type="button">${ic('list','sm')}Распределить по срокам</button></h3>
       ${reps.length||fms.length?`<div class="tbl-wrap"><table class="mini"><thead><tr><th>Отчёт</th><th>Период</th><th>Срок оплаты</th><th class="num">К уплате</th><th class="num" title="Уже получено от контрагента под этот отчёт (или уже оплачено)">Уже получено</th><th class="num" style="width:150px">Распределить сейчас</th><th class="num">Осталось</th></tr></thead><tbody>
-      ${reps.map(r=>`<tr><td>${esc(T[r.t].short)}</td><td>${esc(r.plabel)}</td><td class="${r.payDue<TODAY?'red strong':''}">${fmtD(r.payDue)}</td><td class="num">${fmtM(r.sum)}</td><td class="num">${fmtM(already(r))}</td><td class="num"><input class="inp tnum" data-al="${r.id}" data-max="${left(r)}" value="${fv(st.alloc[r.id])}" inputmode="decimal" ${iStyle} aria-label="Распределить на ${esc(T[r.t].short)}"></td><td class="num strong" data-rest="al${r.id}" data-base="${left(r)}"></td></tr>`).join('')}
+      ${reps.map(r=>`<tr><td>${esc(repTitle(r))}</td><td>${esc(r.plabel)}</td><td class="${r.payDue<TODAY?'red strong':''}">${fmtD(r.payDue)}</td><td class="num">${fmtM(r.sum)}</td><td class="num">${fmtM(already(r))}</td><td class="num"><input class="inp tnum" data-al="${r.id}" data-max="${left(r)}" value="${fv(st.alloc[r.id])}" inputmode="decimal" ${iStyle} aria-label="Распределить на ${esc(repTitle(r))}"></td><td class="num strong" data-rest="al${r.id}" data-base="${left(r)}"></td></tr>`).join('')}
       ${fms.map(mm=>`<tr><td>${ic('coins','sm')} Обслуживание</td><td>${esc(ymLabel(mm))}</td><td>${fmtD(feeDue(c,mm))}</td><td class="num">${fmtM(feeCharge(c,mm))}</td><td class="num">${fmtM(fGot(mm))}</td><td class="num"><input class="inp tnum" data-fm="${mm}" data-max="${fLeft(mm)}" value="${fv(st.fee[mm])}" inputmode="decimal" ${iStyle} aria-label="Распределить на обслуживание"></td><td class="num strong" data-rest="fm${mm}" data-base="${fLeft(mm)}"></td></tr>`).join('')}
       </tbody><tfoot><tr><td colspan="3"><b>Итого</b></td><td class="num"><b>${fmtM(reps.reduce((s,r)=>s+r.sum,0)+fms.reduce((s,mm)=>s+feeCharge(c,mm),0))}</b></td><td class="num"><b>${fmtM(reps.reduce((s,r)=>s+already(r),0)+fms.reduce((s,mm)=>s+fGot(mm),0))}</b></td><td class="num"><b id="in-t-now"></b></td><td class="num"><b id="in-t-rest"></b></td></tr></tfoot></table></div>`:(()=>{const un=c?REPORTS.filter(r=>r.cp===c.id&&!r.superseded&&r.status!=='Не требуется'&&r.sum>r.paid).length:0;return `<span class="faint">${un?`Деньги на все неоплаченные налоги (${un} ${plural(un,'отчёт','отчёта','отчётов')}) уже получены — эта сумма станет авансом контрагента.`:'Неоплаченных налогов нет — вся сумма станет авансом контрагента.'}</span>`})()}
       <div id="in-sumline" class="row"></div>
