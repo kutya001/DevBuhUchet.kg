@@ -377,12 +377,14 @@ function cpFeeDefs(cs){if(!feat('fee'))return [];const cur=ym(TODAY),no=c=>c.arc
   {k:'fday',l:'День оплаты обслуживания',perm:['createCp','fee'],opts:Array.from({length:28},(_,i)=>[String(i+1),`${i+1}-е число`]),why:()=>false,cur:c=>String(c.feeDay||1),
     skip:c=>no(c),run:(c,v)=>{const w=c.feeDay;c.feeDay=+v;return `День оплаты обслуживания: ${w} → ${v}`}},
   {k:'off',l:'Месяц без обслуживания',perm:['cpPause','tariff','fee'],opts:[['on','Поставить'],['off','Снять']],money:true,why:()=>true,
-    ex:x=>mon('cb-om',x.om||cur,'Месяц'),read:(el,x)=>{x.om=val(el,'cb-om')},bad:x=>!x.om?['cb-om','Укажите месяц']:null,
+    // Галочки «Отчёты этого месяца» — одни на всех выбранных контрагентов (доработки 11.12.2026, отчёты месяца без обслуживания, П7)
+    ex:(x,v)=>mon('cb-om',x.om||cur,'Месяц')+(v==='on'?`<label class="check-row"><input type="checkbox" id="cb-orep" ${x.orep!==false?'checked':''}><span class="grow">Не создавать отчёты за этот месяц</span></label><label class="check-row"><input type="checkbox" id="cb-odel" ${x.orep!==false&&x.odel?'checked':''} ${x.orep!==false?'':'disabled'}><span class="grow">Удалить уже созданные отчёты без движения<div class="hint">Удалённые отчёты вернуть нельзя; остальные несданные получат «Не требуется»</div></span></label>`:''),
+    read:(el,x)=>{x.om=val(el,'cb-om');if($('#cb-orep',el)){x.orep=$('#cb-orep',el).checked;x.odel=x.orep&&$('#cb-odel',el).checked}},bad:x=>!x.om?['cb-om','Укажите месяц']:null,
     same:(c,v,x)=>v==='on'?feeOffM(c,x.om):!feeOffM(c,x.om),
     skip:(c,v,x)=>no(c)||(v==='on'&&!inService(c,x.om)?(x.om<c.start.slice(0,7)?'месяц до начала обслуживания':'месяц вне обслуживания (приостановка)'):''),
-    vTxt:x=>ymLabel(x.om||cur),txt:(c,v,x)=>v==='on'?`${ymLabel(x.om)}: без обслуживания`:`${ymLabel(x.om)}: обслуживание возвращено`,
+    vTxt:x=>ymLabel(x.om||cur)+(x.orep===false?', отчёты создаются':x.odel?', созданные отчёты без движения удаляются':''),txt:(c,v,x)=>v==='on'?`${ymLabel(x.om)}: без обслуживания${x.orep===false?', отчёты создаются':(s=>`${s.del.length?`, удалится отчётов: ${s.del.length}`:''}${s.na.length?`, «Не требуется»: ${s.na.length}`:''}`)(feeOffSplit(c,x.om,{rep:x.orep,del:x.odel}))}`:`${ymLabel(x.om)}: обслуживание возвращено`,
     mut:(y,v,x)=>{y.feeOff=y.feeOff||{};y.feeOwn=y.feeOwn||{};if(v==='on'){y.feeOff[x.om]={};delete y.feeOwn[x.om]}else delete y.feeOff[x.om]},
-    run:(c,v,x)=>{const r=feeOffApply(c,x.om,v==='on',x.why,true);return `${v==='on'?`${ymLabel(x.om)} — без обслуживания`:`${ymLabel(x.om)} — обслуживание возвращено`}${r.na?`; отчётов «Не требуется»: ${r.na}`:''}${r.tasks?`; задач отменено: ${r.tasks}`:''}${r.back?`; отчётов снова к сдаче: ${r.back}`:''}`}},
+    run:(c,v,x)=>{const r=feeOffApply(c,x.om,v==='on',x.why,true,{rep:x.orep,del:x.odel});return `${v==='on'?`${ymLabel(x.om)} — без обслуживания`:`${ymLabel(x.om)} — обслуживание возвращено`}${feeOffRTxt(r)}${r.tasks?`; задач отменено: ${r.tasks}`:''}${r.back?`; отчётов снова к сдаче: ${r.back}`:''}`}},
   {k:'own',l:'Своя сумма за месяц',perm:['tariff','fee'],opts:[['set','Указать сумму'],['rate','Вернуть сумму по ставке']],money:true,why:()=>true,
     ex:(x,v)=>`<div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">${inp('cb-wm',x.wm||cur,'type="month" aria-label="Месяц" style="width:auto"')}${v==='set'?inp('cb-wsum',x.wsum||'','inputmode="decimal" class="inp tnum" placeholder="Сумма, сом" aria-label="Сумма, сом" style="width:140px"'):''}</div>${v==='set'?'<span class="hint">0 — за месяц не платит, а отчёты сдаём</span>':''}`,
     read:(el,x)=>{x.wm=val(el,'cb-wm');if($('#cb-wsum',el))x.wsum=val(el,'cb-wsum')},
@@ -426,7 +428,7 @@ function cpParamsDlg(cs0,done){const cs=cs0.filter(c=>seeAll('cps')||c.resp===S.
       foot:`<button class="btn ghost" data-close>Отмена</button><div class="grow"></div><button class="btn cta" id="cb-next" ${act.length?'':'disabled'}>Далее</button>`,
       mount(el){const rd=()=>{defs.forEach(d=>{if(st.v[d.k]&&d.read)d.read(el,st.x)});if($('#cb-why',el))st.why=val(el,'cb-why')};
         defs.forEach(d=>{const s=$('#cb-'+d.k,el);if(s)s.onchange=()=>{rd();st.v[d.k]=s.value;if(d.k==='fee'&&s.value&&!st.x.ffrom)st.x.ffrom=ym(TODAY);m.draw()}});
-        $$('#cb-fonly,#cb-fpre,#cb-wm,#cb-om',el).forEach(e=>e.addEventListener('change',()=>{rd();m.draw()}));
+        $$('#cb-fonly,#cb-fpre,#cb-wm,#cb-om,#cb-orep,#cb-odel',el).forEach(e=>e.addEventListener('change',()=>{rd();m.draw()}));
         const mo=$('#cb-month',el);if(mo)mo.onchange=()=>{if(mo.value>=ym(TODAY))st.month=mo.value};
         $('#cb-next',el).onclick=()=>{rd();let ok=true;defs.forEach(d=>{const v=st.v[d.k];if(!v||!d.bad)return;const b=d.bad(st.x,v);setErr(el,'cb-'+d.k,b?b[1]:'');if(b)ok=false});
           if(needWhy()&&!st.why.trim()){ok=false;setErr(el,'cb-why','Укажите причину')}if(!ok)return;st.step=2;m.draw()}}}}});
