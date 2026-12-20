@@ -1,7 +1,7 @@
 'use strict';
 // «Моя организация» → «Сайт» (доработки 20.12.2026, ТЗ ed359, П3–П6): слева блоки, в середине страница, как её увидит посетитель (тексты правятся прямо на ней),
 // справа настройки выбранного блока; на телефоне — по очереди. Правки сами сохраняются в черновик, посетители видят их после «Опубликовать изменения»
-const SE={sel:null,dev:'pc',mob:'page',undo:[],lastKey:'',lastAt:0,t:0};
+const SE={sel:null,dev:'pc',mob:'page',undo:[],lastKey:'',lastAt:0,t:0,anim:false};
 const SITE_LOCK_MS=10*60e3;
 const siteLockOther=()=>{const l=ORG.site&&ORG.site.lock;return l&&l.uid!==S.me&&Date.now()-l.at<SITE_LOCK_MS&&EM[l.uid]?l:null};
 const siteRo=()=>!can('siteEdit')||!!siteLockOther();
@@ -14,14 +14,14 @@ function seUndo(){if(!SE.undo.length||siteRo())return;ORG.site.draft=JSON.parse(
 const seChanged=()=>{const s=ORG.site;return !s.pub||!siteSame(s.draft,s.pub)};
 // Перерисовка без потери места: страница и панель настроек остаются прокрученными
 function seRedraw(part){const root=$('#se-root');if(!root){renderPage();return}const cv=$('.se-canvas',root),sp=$('.se-set',root),y=cv?cv.scrollTop:0,ys=sp?sp.scrollTop:0;
-  if(part==='canvas'){if(cv){cv.innerHTML=seCanvasHtml();seZoom(cv);cv.scrollTop=y}seTopRe();return}
+  if(part==='canvas'){if(cv){cv.innerHTML=seCanvasHtml();seZoom(cv);cv.scrollTop=y;stMapMount(cv)}seTopRe();return}
   renderSite(root.parentElement);const c2=$('#se-root .se-canvas'),s2=$('#se-root .se-set');if(c2)c2.scrollTop=y;if(s2)s2.scrollTop=ys}
 function seTopRe(){const t=$('#se-state');if(t)t.outerHTML=seStateHtml();const u=$('#se-undo');if(u)u.disabled=!SE.undo.length;const r=$('#se-revert');if(r)r.hidden=!(ORG.site.pub&&seChanged())}
 function seStateHtml(){const s=ORG.site;const [cls,t]=s.off?['red','Снят с публикации']:!s.pub?['gray','Черновик: посетители не видят']:seChanged()?['yellow','Есть неопубликованные изменения']:['green','Опубликован'];
   return `<span class="pill ${cls}" id="se-state">${esc(t)}</span>`}
 // Просмотр «ПК» — страница шириной 1 100 px, уменьшенная под ширину середины экрана; «Телефон» — колонка 390 px
-function seZoom(cv){const w=cv&&$('.st-wrap',cv);if(!w)return;if(SE.dev==='pc'&&!isMobile()){const z=Math.min(1,(cv.clientWidth-2)/1100);w.style.width='1100px';w.style.zoom=z}}
-const seCanvasHtml=()=>stHtml(seD(),{mode:siteRo()?'prev':'edit',sel:SE.sel,mobile:SE.dev==='ph'});
+function seZoom(cv){const w=cv&&$('.st-wrap',cv);if(!w)return;if(SE.dev==='pc'&&!isMobile()){const z=Math.min(1,(cv.clientWidth-2)/1100);w.style.width='1100px';w.style.zoom=z;w.style.setProperty('--sez',(1/z).toFixed(3))}}
+const seCanvasHtml=()=>{const a=SE.anim;SE.anim=false;return stHtml(seD(),{mode:siteRo()?'prev':'edit',sel:SE.sel,mobile:SE.dev==='ph',anim:a})};
 
 function renderSite(body){const s=siteInit(),D=s.draft,lo=siteLockOther(),ro=siteRo(),st=siteState(),mob=isMobile();
   if(!ro)s.lock={uid:S.me,at:Date.now()};
@@ -38,9 +38,9 @@ function renderSite(body){const s=siteInit(),D=s.draft,lo=siteLockOther(),ro=sit
     <button class="btn sm" id="se-photos">${ic('image','sm')}<span>Фото сайта</span></button><button class="btn sm" id="se-set">${ic('gauge','sm')}<span>Настройки</span></button><button class="btn sm" id="se-hist">${ic('history','sm')}<span>История</span></button>
     ${st.vis?`<button class="btn sm" id="se-open">${ic('eye','sm')}<span>Открыть сайт</span></button>`:''}
     ${ro?'':`<button class="btn sm cta" id="se-pub" ${s.off?'disabled title="Сайт снят с публикации: сначала «Отправить на проверку»"':''}>${ic('globe','sm')}${s.pub?'Опубликовать изменения':'Опубликовать'}</button>`}</div>`;
-  const list=`<div class="box se-list"><h3>Блоки страницы</h3><div class="se-bls">${D.blocks.map((b,i)=>{const d=SITE_BL[b.k];return `<div class="se-bl${SE.sel===b.id?' on':''}${b.hide?' hid':''}" data-se-pick="${b.id}" role="button" tabindex="0">${ic(d[2],'sm')}<span class="grow">${esc(d[1])}${b.k!==d[0]?'':''}</span>${b.hide?ic('eyeoff','sm'):''}${ro||SITE_FIXED.includes(b.k)?'':`<button type="button" class="icon-btn sm" data-se-more="${b.id}" aria-label="Действия с блоком «${esc(d[1])}»">${ic('more','sm')}</button>`}</div>`}).join('')}</div>
+  const list=`<div class="box se-list"><h3>Блоки страницы</h3><div class="se-bls">${D.blocks.map((b,i)=>{const d=SITE_BL[b.k];return `<div class="se-bl${SE.sel===b.id?' on':''}${b.hide?' hid':''}" data-se-pick="${b.id}" role="button" tabindex="0">${ic(d[2],'sm')}<span class="grow">${esc(d[1])}</span>${stW(b)<12?`<span class="se-wb">${esc((SITE_W.find(x=>x[0]===stW(b))||[0,stW(b)+'/12'])[1])}</span>`:''}${b.hide?ic('eyeoff','sm'):''}${ro||SITE_FIXED.includes(b.k)?'':`<button type="button" class="icon-btn sm" data-se-more="${b.id}" aria-label="Действия с блоком «${esc(d[1])}»">${ic('more','sm')}</button>`}</div>`}).join('')}</div>
     ${ro?'':`<button class="btn sm" id="se-add">${ic('plus','sm')}Добавить блок</button>`}${seViewsHtml(s)}</div>`;
-  const prev=`<div class="se-mid"><div class="se-dev"><div class="seg" role="group" aria-label="Просмотр">${[['pc','ПК','board'],['ph','Телефон','phone']].map(([k,l,i])=>`<button type="button" data-se-dev="${k}" class="${SE.dev===k?'on':''}">${ic(i,'sm')}${l}</button>`).join('')}</div><span class="hint">${ro?'Только просмотр':'Нажмите на текст на странице, чтобы изменить его'}</span></div><div class="se-canvas ${SE.dev}">${seCanvasHtml()}</div></div>`;
+  const prev=`<div class="se-mid"><div class="se-dev"><div class="seg" role="group" aria-label="Просмотр">${[['pc','ПК','board'],['ph','Телефон','phone']].map(([k,l,i])=>`<button type="button" data-se-dev="${k}" class="${SE.dev===k?'on':''}">${ic(i,'sm')}${l}</button>`).join('')}</div><span class="hint">${ro?'Только просмотр':'Нажмите на текст, чтобы изменить его. Блок тяните за ярлык, края — чтобы изменить размер'}</span><span class="grow"></span><button type="button" class="btn sm ghost" id="se-anim" title="Показать, как блоки появляются у посетителя">${ic('play','sm')}<span>Анимация</span></button></div><div class="se-canvas ${SE.dev}">${seCanvasHtml()}</div></div>`;
   const set=`<div class="box se-set">${seSetHtml(ro)}</div>`;
   body.innerHTML=`<div id="se-root" class="se se-m-${SE.mob}">${notes}${bar}${mob?`<div class="seg se-mseg" role="group" aria-label="Что показать">${[['list','Блоки'],['page','Страница'],['set','Настройки']].map(([k,l])=>`<button type="button" data-se-mob="${k}" class="${SE.mob===k?'on':''}">${l}</button>`).join('')}</div>`:''}<div class="se-3">${list}${prev}${set}</div></div>`;
   seBind(body)}
@@ -54,11 +54,12 @@ const seTa=(path,v,rows=4,max=SITE_TXT_MAX)=>`<textarea class="inp" data-sf="${p
 const seChk=(path,on,label,hint='')=>`<label class="check-row"><input type="checkbox" class="sw" data-sf="${path}" data-sfb ${on?'checked':''}><span class="grow">${label}${hint?`<div class="hint">${hint}</div>`:''}</span></label>`;
 function sePhotoFld(path,id,label='Фото'){const p=stPhoto(id);return fld(label,`<div class="se-phf">${p?stPh(id,'','se-phmini'):`<span class="hint">Без фото</span>`}<div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn sm" data-se-up="${path}">${ic('upload','sm')}Загрузить фото</button><button type="button" class="btn sm ghost" data-se-shelf="${path}">${ic('image','sm')}Выбрать из загруженных</button>${p?`<button type="button" class="btn sm ghost" data-se-phx="${path}">${ic('x','sm')}Убрать</button>`:''}</div></div>`,{full:true})}
 // Поля списков: [поле, подпись, многострочное]
-const SE_ITEMS={adv:[['t','Преимущество'],['d','Пояснение',1]],reviews:[['name','Имя клиента'],['text','Отзыв',1]],faq:[['q','Вопрос'],['a','Ответ',1]],services:[['name','Услуга'],['desc','Описание',1],['price','Цена (по желанию)']],prices:[['name','Услуга'],['price','Цена']],team:[['name','Имя и фамилия'],['role','Должность'],['photo','Фото','ph']]};
-const SE_ITEM_NEW={adv:{t:'',d:''},reviews:{name:'',text:''},faq:{q:'',a:''},services:{name:'',desc:'',price:''},prices:{name:'',price:''},team:{name:'',role:'',photo:null}};
+const SE_ITEMS={adv:[['ic','Значок','ic'],['t','Преимущество'],['d','Пояснение',1]],stats:[['ic','Значок','ic'],['n','Число, например 150+'],['t','Подпись']],reviews:[['name','Имя клиента'],['text','Отзыв',1]],faq:[['q','Вопрос'],['a','Ответ',1]],services:[['ic','Значок','ic'],['name','Услуга'],['desc','Описание',1],['price','Цена (по желанию)']],prices:[['name','Услуга'],['price','Цена']],team:[['name','Имя и фамилия'],['role','Должность'],['photo','Фото','ph']]};
+const SE_ITEM_NEW={adv:{t:'',d:'',ic:'check'},stats:{n:'',t:'',ic:''},reviews:{name:'',text:''},faq:{q:'',a:''},services:{name:'',desc:'',price:'',ic:''},prices:{name:'',price:''},team:{name:'',role:'',photo:null}};
+const seIcFld=(path,v,label='Значок')=>fld(label,`<div class="row se-icf" style="gap:6px;align-items:center"><span class="se-icv">${v?ic(v):'<span class="hint">Без значка</span>'}</span><button type="button" class="btn sm" data-se-icp="${path}">${ic('star','sm')}Выбрать</button>${v?`<button type="button" class="btn sm ghost" data-se-icx="${path}">${ic('x','sm')}Убрать</button>`:''}</div>`,{full:true});
 function seItemsHtml(b){const fs=SE_ITEMS[b.k],n=(b.items||[]).length;
   return `<div class="se-items">${(b.items||[]).map((x,i)=>`<div class="se-it"><div class="row se-ith"><b>${i+1}</b><span class="grow"></span><button type="button" class="icon-btn sm" data-se-iu="${i}" ${i?'':'disabled'} aria-label="Выше">${ic('up','sm')}</button><button type="button" class="icon-btn sm" data-se-id="${i}" ${i<n-1?'':'disabled'} aria-label="Ниже">${ic('down','sm')}</button><button type="button" class="icon-btn sm" data-se-ix="${i}" aria-label="Удалить">${ic('trash','sm')}</button></div>
-    ${fs.map(([f,l,ml])=>ml==='ph'?sePhotoFld(`items.${i}.${f}`,x[f],l):fld(l,ml?seTa(`items.${i}.${f}`,x[f],2,600):seIn(`items.${i}.${f}`,x[f],'maxlength="200"'),{full:true})).join('')}</div>`).join('')}
+    ${x.emp?`<span class="hint">${ic('users','sm')} Из «Сотрудников»</span>`:''}${fs.map(([f,l,ml])=>ml==='ic'?seIcFld(`items.${i}.${f}`,x[f],l):ml==='ph'?sePhotoFld(`items.${i}.${f}`,x[f],l):fld(l,ml?seTa(`items.${i}.${f}`,x[f],2,600):seIn(`items.${i}.${f}`,x[f],'maxlength="200"'),{full:true})).join('')}</div>`).join('')}
     ${n<SITE_ITEMS_MAX?`<button type="button" class="btn sm" data-se-iadd>${ic('plus','sm')}Добавить</button>`:`<span class="hint">Не больше ${SITE_ITEMS_MAX}</span>`}</div>`}
 function seSetHtml(ro){const b=SE.sel&&seBlock(SE.sel);if(!b)return `<h3>Настройки блока</h3><p class="hint">Выберите блок слева или нажмите на него на странице.</p>`;
   const d=SITE_BL[b.k],ttl=fld('Заголовок',seIn('title',b.title,'maxlength="120"'),{full:true});let h='';
@@ -66,9 +67,9 @@ function seSetHtml(ro){const b=SE.sel&&seBlock(SE.sel);if(!b)return `<h3>Нас�
   case 'head':h=seChk('menu',b.menu!==false,'Меню в шапке','Пункты меню — заголовки блоков, нажатие прокручивает к блоку')+`<p class="hint">Логотип и название берутся из «Основного». Кнопки в шапке — отметьте до двух в блоке «Контакты».</p>`;break;
   case 'hero':h=fld('Заголовок',seIn('title',b.title,'maxlength="120"'),{full:true})+fld('Текст',seTa('text',b.text,3,600),{full:true})+sePhotoFld('photo',b.photo)+fld('Кнопка',`<select class="inp" data-sf="btn">${[['write','«Оставить заявку» — к блоку «Написать нам»'],['call','Первая кнопка «Позвонить» или «WhatsApp»'],['none','Без кнопки']].map(([k,l])=>`<option value="${k}" ${b.btn===k?'selected':''}>${l}</option>`).join('')}</select>`,{full:true})+(b.btn==='write'?fld('Надпись на кнопке',seIn('btnText',b.btnText,'maxlength="40"'),{full:true}):'');break;
   case 'about':h=ttl+fld('Текст',seTa('text',b.text,6),{full:true})+sePhotoFld('photo',b.photo);break;
-  case 'adv':case 'reviews':case 'faq':case 'services':h=ttl+seItemsHtml(b);break;
+  case 'adv':case 'reviews':case 'faq':case 'services':case 'stats':h=ttl+seItemsHtml(b)+(b.k==='stats'?'<p class="hint">Число со счётчиком: у посетителя оно «набегает» от нуля, когда блок появляется на экране.</p>':'');break;
   case 'prices':h=ttl+seItemsHtml(b)+fld('Примечание',seIn('note',b.note,'maxlength="200"'),{full:true});break;
-  case 'team':h=ttl+`<p class="hint">Имена вписываете сами: из модуля «Сотрудники» ничего не подставляется, чтобы имена не попали в интернет без ведома людей.</p>`+seItemsHtml(b);break;
+  case 'team':h=ttl+`<div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn sm" data-se-emp>${ic('users','sm')}Добавить из сотрудников</button></div><p class="hint">Имя и должность подставляются из «Сотрудников» на момент добавления — их можно поправить. Фото загружаете сами. Добавляйте только тех, кто согласен быть на сайте.</p>`+seItemsHtml(b);break;
   case 'gallery':{const ps=(b.photos||[]).filter(stPhoto);h=ttl+`<div class="se-gal">${ps.map((id,i)=>`<div class="se-gi">${stPh(id,'square')}<button type="button" class="icon-btn sm" data-se-gx="${i}" aria-label="Убрать из галереи">${ic('x','sm')}</button></div>`).join('')}</div>
     <div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn sm" data-se-up="gallery">${ic('upload','sm')}Загрузить фото</button><button type="button" class="btn sm ghost" data-se-shelf="gallery">${ic('image','sm')}Выбрать из загруженных</button></div><p class="hint">Убранное из галереи фото остаётся на полке «Фото сайта».</p>`;break}
   case 'video':{const n=(b.items||[]).length;h=ttl+`<div class="se-items">${(b.items||[]).map((x,i)=>`<div class="se-it"><div class="row se-ith"><b>${i+1}</b><span class="grow"></span><button type="button" class="icon-btn sm" data-se-iu="${i}" ${i?'':'disabled'} aria-label="Выше">${ic('up','sm')}</button><button type="button" class="icon-btn sm" data-se-id="${i}" ${i<n-1?'':'disabled'} aria-label="Ниже">${ic('down','sm')}</button><button type="button" class="icon-btn sm" data-se-ix="${i}" aria-label="Удалить">${ic('trash','sm')}</button></div>
@@ -78,14 +79,24 @@ function seSetHtml(ro){const b=SE.sel&&seBlock(SE.sel);if(!b)return `<h3>Нас�
   case 'map':h=ttl+fld('Адрес',`<div class="seg" role="group" aria-label="Чей адрес">${[['0','Из «Основного»'],['1','Свой']].map(([k,l])=>`<button type="button" data-se-mown="${k}" class="${(b.own?'1':'0')===k?'on':''}">${l}</button>`).join('')}</div>${b.own?seIn('addr',b.addr,'maxlength="200" placeholder="Фактический адрес"'):`<div class="hint">${esc(ORG.address||'В «Основном» адрес не указан')}</div>`}`,{full:true})
     +fld('Место на карте',`<div class="row" style="gap:6px;flex-wrap:wrap">${b.pt?`<span class="pill green">${ic('pin','sm')}${b.pt.lat.toFixed(4)}, ${b.pt.lng.toFixed(4)}</span>`:'<span class="hint">Не указано</span>'}<button type="button" class="btn sm" id="se-mpt">${ic('pin','sm')}Указать на карте</button>${b.pt?`<button type="button" class="btn sm ghost" id="se-mptx">${ic('x','sm')}Убрать точку</button>`:''}</div>`,{full:true})
     +fld('Или ссылка на карточку в 2ГИС',`<input class="inp mono" data-sf="gis" data-sfv="gis" value="${esc(b.gis||'')}" placeholder="https://2gis.kg/bishkek/firm/…" maxlength="300">`,{full:true,id:'se-gis'})
-    +`<p class="hint">Без точки и ссылки на сайте — адрес и «Открыть в 2ГИС» с поиском по адресу, без «Показать карту».</p>`;break;
-  case 'contacts':h=ttl+fld('Часы работы',seIn('hours',b.hours,'maxlength="120"'),{full:true})+seChk('iconsOnly',!!b.iconsOnly,'Только значки','Без подписей на кнопках')+seBtnsHtml();break;
+    +`<p class="hint">С точкой на сайте — карта с меткой; без точки и ссылки — адрес и «Открыть в 2ГИС» с поиском по адресу.</p>`;break;
+  case 'contacts':{const own=b.pt,pt=sitePtOf(seD(),b);h=ttl+fld('Часы работы',seIn('hours',b.hours,'maxlength="120"'),{full:true})+seChk('map',b.map!==false,'Карта в блоке','Настоящая карта с меткой офиса: посетитель листает и приближает её')
+    +(b.map!==false?fld('Место на карте',`<div class="row" style="gap:6px;flex-wrap:wrap">${pt?`<span class="pill green">${ic('pin','sm')}${pt.lat.toFixed(4)}, ${pt.lng.toFixed(4)}</span>${own?'':'<span class="hint">из блока «Карта»</span>'}`:'<span class="hint">Не указано</span>'}<button type="button" class="btn sm" id="se-mpt">${ic('pin','sm')}Указать на карте</button>${own?`<button type="button" class="btn sm ghost" id="se-mptx">${ic('x','sm')}Убрать точку</button>`:''}</div>`,{full:true}):'')
+    +seChk('iconsOnly',!!b.iconsOnly,'Только значки','Без подписей на кнопках')+seBtnsHtml();break}
   case 'write':h=ttl+fld('Пояснение',seTa('text',b.text,2,300),{full:true})+seChk('lead',b.lead!==false,'Кнопка «Оставить заявку»','Имя, телефон, Telegram, фирма, что нужно, комментарий')+seChk('q',b.q!==false,'Кнопка «Задать вопрос»','Имя, телефон, Telegram, вопрос')
     +`<p class="hint">Выключить блок целиком — «Скрыть». Обращения приходят в «Контрагенты» → «Обращения с сайта»; кому приходят уведомления — в «Настройках» сайта.</p>`;break;
   case 'cab':h=ttl+fld('Пояснение',seTa('text',b.text,2,300),{full:true})+(feat('cppage')?'<p class="hint">Клиент вводит ИНН и попадает на свою страницу по ссылке, где нужен код из 6 цифр.</p>':`<div class="note warn">${ic('lock')}<span>Блок появится на сайте, когда включена «Страница контрагента по ссылке» (Учётная политика → Функции).</span></div>`);break;
   case 'foot':h=seChk('icons',b.icons!==false,'Кнопки связи значками','Те же кнопки, что в «Контактах»')+fld('Своя строка',seIn('text',b.text,'maxlength="200"'),{full:true})+`<p class="hint">Строку «Сайт организации … создан на Buhuchet.kg» и «Пожаловаться» убрать нельзя.</p>`;break}
   const acts=SITE_FIXED.includes(b.k)?'':`<div class="row se-bacts">${[['up','up','Поднять'],['down','down','Опустить'],[b.hide?'show':'hide',b.hide?'eye':'eyeoff',b.hide?'Показать':'Скрыть'],['copy','copy','Копировать'],['del','trash','Удалить']].map(([k,i,l])=>`<button type="button" class="btn sm ${k==='del'?'ghost':''}" data-se-act="${k}">${ic(i,'sm')}${l}</button>`).join('')}</div>`;
-  return `<h3>${ic(d[2])}${esc(d[1])}</h3><fieldset class="se-fs" ${ro?'disabled':''}><div class="form">${h}</div>${acts}</fieldset>`}
+  return `<h3>${ic(d[2])}${esc(d[1])}</h3><fieldset class="se-fs" ${ro?'disabled':''}><div class="form">${h}</div>${seLayHtml(b)}${acts}</fieldset>`}
+// «Вид блока»: ширина в ряду, высота, фон, анимация, значок у заголовка (замечания к v212)
+function seLayHtml(b){if(SITE_FIXED.includes(b.k))return '';const w=stW(b),th=seD().theme,da=(SITE_ANIMS.find(x=>x[0]===siteAnimOf(th))||[0,''])[1];
+  return `<div class="se-lay"><h4>${ic('columns','sm')}Вид блока</h4><div class="form">
+    ${fld('Ширина в ряду',`<div class="seg se-wseg" role="group" aria-label="Ширина">${SITE_W.map(([v,l])=>`<button type="button" data-se-w="${v}" class="${w===v?'on':''}">${l}</button>`).join('')}</div>`,{full:true,hint:'Узкие блоки встают рядом: в одном ряду до 4 блоков. На телефоне они идут друг под другом. Ширину и высоту можно тянуть за края блока на странице'})}
+    ${fld('Высота',`<div class="row se-hrow"><label class="check-row sm"><input type="checkbox" data-se-hauto ${b.h?'':'checked'}><span>Авто</span></label><input type="range" min="${SITE_H_MIN}" max="${SITE_H_MAX}" step="10" data-se-h value="${b.h||360}" ${b.h?'':'disabled'} aria-label="Высота блока"><span class="tnum hint" id="se-hv">${b.h?b.h+' px':'по содержимому'}</span></div>`,{full:true})}
+    ${fld('Фон',`<select class="inp" data-sf="bg">${SITE_BGS.map(([k,l])=>`<option value="${k}" ${(b.bg||'')===k?'selected':''}>${l}</option>`).join('')}</select>`,{full:true})}
+    ${fld('Анимация появления',`<select class="inp" data-sf="an"><option value="" ${b.an?'':'selected'}>Как у всего сайта: ${esc(da)}</option>${SITE_ANIMS.map(([k,l])=>`<option value="${k}" ${b.an===k?'selected':''}>${l}</option>`).join('')}</select>`,{full:true})}
+    ${seIcFld('ic',b.ic,'Значок у заголовка')}</div></div>`}
 // Кнопки связи (П3): вид, номер или ссылка, подпись, «в шапке», «скрыть», порядок; телефон и почта из «Основного» подставлены и меняются там
 function seBtnsHtml(){const D=seD(),n=D.btns.length,hc=D.btns.filter(b=>b.head).length;
   return `<div class="se-btns"><h4>Кнопки связи <span class="hint">${n} из ${SITE_BTN_MAX}</span></h4>${D.btns.map((b,i)=>{const d=SITE_BTN[b.k],v=siteBtnVal(b),err=b.off?'':siteBtnErr(b);
@@ -103,21 +114,30 @@ function seBind(body){const root=$('#se-root',body),ro=siteRo(),s=ORG.site;
   on('se-undo',seUndo);on('se-revert',()=>confirmDlg({title:'Отменить изменения?',text:'Черновик вернётся к опубликованному сайту. Неопубликованные правки пропадут.',ok:'Отменить изменения',danger:true,run:()=>seChange(D=>{const p=siteSnapClone(s.pub);delete p.at;delete p.by;Object.keys(D).forEach(k=>delete D[k]);Object.assign(D,p)},'revert')}));
   on('se-tpl',()=>siteTplDlg(false));on('se-theme',siteThemeDlg);on('se-photos',()=>sitePhotosDlg());on('se-set',siteSetDlg);on('se-hist',siteHistDlg);on('se-pub',sitePubDlg);
   on('se-open',()=>{location.hash='#/'+ORG.slug});on('se-add',e=>seAddMenu(e.currentTarget));
+  on('se-anim',()=>{const c=$('.se-canvas',root);SE.anim=true;seRedraw('canvas');stAnimMount(c,c)});
   on('se-review',()=>{s.review={at:nowStamp(),by:S.me};log('org','site',`Сайт отправлен на проверку после снятия с публикации`);siteAdmNotify('review');dbSoon();toast('Сайт отправлен на проверку','send');renderPage()});
   $$('[data-se-mob]',root).forEach(b=>b.onclick=()=>{SE.mob=b.dataset.seMob;root.className='se se-m-'+SE.mob;$$('[data-se-mob]',root).forEach(x=>x.classList.toggle('on',x===b))});
   $$('[data-se-dev]',root).forEach(b=>b.onclick=()=>{SE.dev=b.dataset.seDev;seRedraw()});
   $('.se-bls',root).onclick=e=>{const m=e.target.closest('[data-se-more]');if(m){e.stopPropagation();seBlockMenu(m,m.dataset.seMore);return}const p=e.target.closest('[data-se-pick]');if(p)sePick(p.dataset.sePick,true)};
   $('.se-bls',root).onkeydown=e=>{const p=e.target.closest('[data-se-pick]');if(p&&(e.key==='Enter'||e.key===' ')){e.preventDefault();sePick(p.dataset.sePick,true)}};
   // Страница: ссылки и кнопки не уводят из редактора; нажатие на блок выбирает его; тексты правятся на месте
-  const cv=$('.se-canvas',root);seZoom(cv);
+  const cv=$('.se-canvas',root);seZoom(cv);stMapMount(cv);
+  // Перетаскивание блоков и размеры — за ярлык и края блока, мышью и пальцем
+  cv.onpointerdown=e=>{if(ro||e.button>0)return;const g=e.target.closest('[data-st-drag]'),rz=e.target.closest('[data-st-rz]');if(!g&&!rz)return;e.preventDefault();e.stopPropagation();
+    if(g)seDragStart(e,cv,g.dataset.stDrag);else seResizeStart(e,cv,rz.dataset.stRz,rz.dataset.id)};
+  cv.ondblclick=e=>{const rz=e.target.closest('[data-st-rz="h"]');if(!rz||ro)return;const b=seBlock(rz.dataset.id);if(b&&b.h)seChange(()=>{b.h=0},'rz')};
+  cv.onkeydown=e=>{const g=e.target.closest('[data-st-drag]');if(g&&!ro){const b=seBlock(g.dataset.stDrag),k=e.key;if(!b)return;
+      if(k==='ArrowUp'||k==='ArrowDown'){e.preventDefault();seBlockAct(b.id,k==='ArrowUp'?'up':'down');return}
+      if(k==='ArrowLeft'||k==='ArrowRight'){e.preventDefault();const ws=SITE_W.map(x=>x[0]).sort((a,c)=>a-c),i=ws.indexOf(stW(b)),j=Math.max(0,Math.min(ws.length-1,(i<0?ws.length-1:i)+(k==='ArrowRight'?1:-1)));seChange(()=>{b.w=ws[j]},'w');return}}
+    const x=e.target.closest('[data-se]');if(x&&e.key==='Enter'&&!/^(P|BLOCKQUOTE)$/.test(x.tagName)){e.preventDefault();x.blur()}};
   cv.onclick=e=>{const a=e.target.closest('a,button');if(a&&cv.contains(a)){e.preventDefault();const g=a.dataset.stGo;if(g){const t=$('#sb-'+g,cv);if(t)t.scrollIntoView({behavior:'smooth',block:'start'})}
+      if(a.dataset.stIc&&!ro){const [bid,i]=a.dataset.stIc.split('|'),bb=seBlock(bid),it=bb&&bb.items&&bb.items[+i];if(it)siteIconDlg(it.ic,v=>seChange(()=>{it.ic=v},'ic'))}
       if(a.dataset.stAdd!=null&&!ro){const b=seBlock(a.dataset.stAdd);if(b)seChange(()=>{b.items=b.items||[];if(b.items.length<SITE_ITEMS_MAX)b.items.push(structuredClone(SE_ITEM_NEW[b.k]||{}))},'iadd')}}
     const sec=e.target.closest('[data-sb]');if(sec&&SE.sel!==sec.dataset.sb)sePick(sec.dataset.sb,false)};
   cv.onsubmit=e=>e.preventDefault();
   cv.oninput=e=>{const x=e.target.closest('[data-se]');if(!x||ro)return;const b=seBlock(x.dataset.se);if(!b)return;const p=x.dataset.sp,max=/^(title|items\.\d+\.(t|name|q|role|price))$/.test(p)?200:SITE_TXT_MAX;let v=x.textContent.replace(/\u00a0/g,' ');if(v.length>max){v=v.slice(0,max);x.textContent=v}
     seChange(()=>stSet(b,p,v),'t:'+b.id+p,true);seTopRe();const f=$(`.se-set [data-sf="${CSS.escape(p)}"]`,root);if(f&&SE.sel===b.id&&f!==document.activeElement)f.value=v};
   cv.onpaste=e=>{if(!e.target.closest('[data-se]'))return;e.preventDefault();const t=(e.clipboardData||window.clipboardData).getData('text/plain');document.execCommand('insertText',false,t)};
-  cv.onkeydown=e=>{const x=e.target.closest('[data-se]');if(x&&e.key==='Enter'&&!/^(P|BLOCKQUOTE)$/.test(x.tagName)){e.preventDefault();x.blur()}};
   // Панель настроек
   const sp=$('.se-set',root);const b=SE.sel&&seBlock(SE.sel);if(!b||ro)return;
   sp.oninput=e=>{const f=e.target.closest('[data-sf]');if(!f||f.dataset.sfb!=null)return;const p=f.dataset.sf;seChange(()=>stSet(b,p,f.value),'f:'+b.id+p,true);clearTimeout(SE.t);SE.t=setTimeout(()=>seRedraw('canvas'),180)};
@@ -130,6 +150,10 @@ function seBind(body){const root=$('#se-root',body),ro=siteRo(),s=ORG.site;
     const ph=e.target.closest('.phone');if(ph){const i=+ph.closest('[data-bi]').dataset.bi;seBtnPhone(sp,i)}};
   sp.onclick=e=>{const x=e.target.closest('button');if(!x)return;const d=x.dataset;
     if(d.seAct)return seBlockAct(b.id,d.seAct);
+    if(d.seW)return seChange(()=>{b.w=+d.seW},'w');
+    if(d.seIcp)return siteIconDlg(stGet(b,d.seIcp),v=>seChange(()=>stSet(b,d.seIcp,v),'ic'));
+    if(d.seIcx)return seChange(()=>stSet(b,d.seIcx,''),'ic');
+    if(d.seEmp!=null)return seTeamEmpDlg(b);
     if(d.seUp)return sitePhotoUpload(id=>seSetPhoto(b,d.seUp,id));
     if(d.seShelf)return sitePhotosDlg(id=>seSetPhoto(b,d.seShelf,id));
     if(d.sePhx)return seChange(()=>stSet(b,d.sePhx,null),'phx');
@@ -145,8 +169,10 @@ function seBind(body){const root=$('#se-root',body),ro=siteRo(),s=ORG.site;
     if(d.seBown!=null)return seChange(D=>{const t=D.btns[+d.seBown];t.v=SITE_BTN[t.k].t==='phone'?(ORG.phone?structuredClone(ORG.phone):null):ORG.email||'';t.org=false},'bown');
     if(d.seBu!=null||d.seBd!=null){const i=+(d.seBu??d.seBd),j=d.seBu!=null?i-1:i+1;return seChange(D=>{const a=D.btns;[a[i],a[j]]=[a[j],a[i]]},'bmv')}
     if(d.seBx!=null)return seChange(D=>D.btns.splice(+d.seBx,1),'bx')};
-  sp.addEventListener('input',e=>{const t=e.target;if(t.dataset.seBc!=null){const i=+t.dataset.seBc;seChange(D=>{D.btns[i].cap=t.value.slice(0,30)},'bc'+i,true);clearTimeout(SE.t);SE.t=setTimeout(()=>seRedraw('canvas'),200)}});
-  sp.addEventListener('change',e=>{const t=e.target;if(t.dataset.seBv!=null){const i=+t.dataset.seBv;seChange(D=>{D.btns[i].v=t.value.trim()},'bv'+i,true);const err=siteBtnErr(seD().btns[i]);const box=t.closest('.fld'),er=$('.err',box);er.hidden=!err;er.textContent=err;seRedraw('canvas')}});
+  sp.addEventListener('input',e=>{const t=e.target;if(t.dataset.seH!=null){const v=+t.value;seChange(()=>{b.h=v},'h:'+b.id,true);const l=$('#se-hv',sp);if(l)l.textContent=v+' px';clearTimeout(SE.t);SE.t=setTimeout(()=>seRedraw('canvas'),120);return}
+    if(t.dataset.seBc!=null){const i=+t.dataset.seBc;seChange(D=>{D.btns[i].cap=t.value.slice(0,30)},'bc'+i,true);clearTimeout(SE.t);SE.t=setTimeout(()=>seRedraw('canvas'),200)}});
+  sp.addEventListener('change',e=>{const t=e.target;if(t.dataset.seHauto!=null){const sec=$('#se-root .se-canvas #sb-'+b.id);seChange(()=>{b.h=t.checked?0:Math.min(SITE_H_MAX,Math.max(SITE_H_MIN,Math.round((sec?sec.offsetHeight:360)/10)*10))},'h');return}
+    if(t.dataset.seBv!=null){const i=+t.dataset.seBv;seChange(D=>{D.btns[i].v=t.value.trim()},'bv'+i,true);const err=siteBtnErr(seD().btns[i]);const box=t.closest('.fld'),er=$('.err',box);er.hidden=!err;er.textContent=err;seRedraw('canvas')}});
   $$('.phone',sp).forEach(p=>{const i=p.querySelector('input.inp');if(i)bindPhone(p.parentElement,i.id)})}
 function seBtnPhone(sp,i){const id='se-bph-'+i,r=readPhone(sp,id);seChange(D=>{D.btns[i].v=r.empty?null:r.ph},'bp'+i,true);const box=$('#'+id,sp).closest('.fld'),er=$('.err',box),err=r.ok?'':`Номер — ${r.need} цифр после кода страны`;er.hidden=!err;er.textContent=err;seRedraw('canvas')}
 function seSetPhoto(b,path,id){seChange(()=>{if(path==='gallery'){b.photos=b.photos||[];if(!b.photos.includes(id))b.photos.push(id)}else stSet(b,path,id)},'ph')}
@@ -177,14 +203,16 @@ function siteTplDlg(first){const cur=seD().tpl;let pick=cur;
     mount(el){$$('[data-tp]',el).forEach(b=>{b.onclick=()=>{pick=b.dataset.tp;m.draw()};b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();b.click()}}});$$('.se-tmini a,.se-tmini button,.se-tmini input',el).forEach(a=>a.tabIndex=-1);$$('a,button',$('.se-tbig',el)).forEach(a=>a.tabIndex=-1);$('.se-tbig',el).onclick=e=>e.preventDefault();
       $('#tp-ok',el).onclick=()=>{m.close();if(pick===cur&&!first)return;seChange(D=>siteApplyTpl(D,pick),'tpl');toast(`Шаблон «${siteTpl(pick).name}» применён`,'layers')}}})})}
 // Оформление (П6): акцентный цвет из палитры или свой, светлая или тёмная тема, шрифт, скругление; меняется сразу, шаг назад — «Шаг назад»
-function siteThemeDlg(){openModal({noMax:true,render:m=>{const t=seD().theme;return {title:'Оформление',sub:'Посетитель оформление не переключает',
+function siteThemeDlg(){openModal({size:'mid',render:m=>{const t=seD().theme;return {title:'Оформление',sub:'Посетитель оформление не переключает',
   body:`<div class="form">${fld('Акцентный цвет',`<div class="se-sw">${SITE_ACCENTS.map(c=>`<button type="button" class="se-swc${t.accent===c?' on':''}" style="background:${c}" data-acc="${c}" aria-label="Цвет ${c}"></button>`).join('')}<label class="se-swc se-own" title="Свой цвет"><input type="color" id="th-own" value="${esc(t.accent||'#2563eb')}" aria-label="Свой цвет">${ic('plus','sm')}</label></div>`,{full:true})}
-    ${fld('Тема',`<div class="seg" role="group">${[['0','Светлая'],['1','Тёмная']].map(([k,l])=>`<button type="button" data-dark="${k}" class="${(t.dark?'1':'0')===k?'on':''}">${l}</button>`).join('')}</div>`,{full:true})}
+    ${fld('Тема сайта',`<div class="se-modes">${SITE_MODES.map(([k,l,h])=>`<button type="button" class="se-mode st-m-${k}${siteModeOf(t)===k?' on':''}" data-mode="${k}" aria-pressed="${siteModeOf(t)===k}"><span class="se-mdot" style="--sa:${esc(t.accent||'#2563eb')}"><i></i><i></i><i></i></span><b>${l}</b><span>${h}</span></button>`).join('')}</div>`,{full:true})}
+    ${fld('Стиль',`<select class="inp" id="th-style">${SITE_STYLES.map(([k,l])=>`<option value="${k}" ${(t.style||siteTpl(seD().tpl).style)===k?'selected':''}>${esc(l)}</option>`).join('')}</select>`,{full:true,hint:'Стиль приходит с шаблоном; здесь его можно сменить, не меняя блоки'})}
+    ${fld('Анимация появления блоков',`<div class="se-anims">${SITE_ANIMS.map(([k,l])=>`<button type="button" class="se-an${siteAnimOf(t)===k?' on':''}" data-an="${k}"><span class="se-anp st-anp-${k}"><i></i></span>${l}</button>`).join('')}</div>`,{full:true,hint:'Для отдельного блока анимацию можно сменить в его настройках. Посетителям с системной настройкой «меньше движения» анимации не показываются'})}
     ${fld('Шрифт',`<div class="se-fonts">${SITE_FONTS.map(([k,l])=>`<button type="button" class="se-font st-f-${k}${t.font===k?' on':''}" data-font="${k}"><b>Аа</b><span>${l}</span></button>`).join('')}</div>`,{full:true})}
     ${fld('Скругление углов',`<div class="seg" role="group">${SITE_RADII.map(([k,l])=>`<button type="button" data-rad="${k}" class="${t.radius===k?'on':''}">${l}</button>`).join('')}</div>`,{full:true})}</div>`,
   foot:`<button class="btn cta" data-close>Готово</button>`,
   mount(el){const ch=(f,k)=>{seChange(D=>{f(D.theme)},k);m.draw()};$$('[data-acc]',el).forEach(b=>b.onclick=()=>ch(x=>{x.accent=b.dataset.acc},'acc'));$('#th-own',el).onchange=e=>ch(x=>{x.accent=e.target.value},'acc');
-    $$('[data-dark]',el).forEach(b=>b.onclick=()=>ch(x=>{x.dark=b.dataset.dark==='1'},'dark'));$$('[data-font]',el).forEach(b=>b.onclick=()=>ch(x=>{x.font=b.dataset.font},'font'));$$('[data-rad]',el).forEach(b=>b.onclick=()=>ch(x=>{x.radius=b.dataset.rad},'rad'))}}}})}
+    $$('[data-mode]',el).forEach(b=>b.onclick=()=>ch(x=>{x.mode=b.dataset.mode;delete x.dark},'mode'));$$('[data-an]',el).forEach(b=>b.onclick=()=>ch(x=>{x.anim=b.dataset.an},'anim'));$('#th-style',el).onchange=e=>ch(x=>{x.style=e.target.value},'style');$$('[data-font]',el).forEach(b=>b.onclick=()=>ch(x=>{x.font=b.dataset.font},'font'));$$('[data-rad]',el).forEach(b=>b.onclick=()=>ch(x=>{x.radius=b.dataset.rad},'rad'))}}}})}
 // Настройки сайта: адрес (меняется в «Основном»), «Показывать в поиске», заголовок, описание и картинка для поиска и мессенджеров, «Кому приходят обращения»
 function siteSetDlg(){const s=ORG.site,ro=siteRo(),seo=Object.assign({title:'',desc:'',img:null},seD().seo);const owners=EMP.filter(e=>e.active!==false&&e.role==='owner').map(e=>e.id);
   const cand=EMP.filter(e=>e.active!==false&&(e.role==='owner'||((ROLES.find(r=>r.id===e.role)||{}).perms||[]).includes('siteAppeals')));let rc=new Set(s.recips||owners),img=seo.img;
@@ -262,11 +290,54 @@ function sitePhotosDlg(pick){const s=ORG.site,ro=siteRo();
         seChange(D=>{D.blocks.forEach(bl=>{if(bl.photo===id)bl.photo=null;if(bl.photos)bl.photos=bl.photos.filter(x=>x!==id);(bl.items||[]).forEach(it=>{if(it.photo===id)it.photo=null})});if(D.seo&&D.seo.img===id)D.seo.img=null},'phdel',true);
         if(p)p.del=true;if(!JSON.stringify([s.pub,s.vers]).includes('"'+id+'"'))s.photos=s.photos.filter(x=>x.id!==id);dbSoon();m.draw();seRedraw()}}))}}}})}
 // «Указать на карте»: нажал на место → «Сохранить». В прототипе — схема центра Бишкека; в продукте — карта 2ГИС
-function siteMapDlg(b){let pt=b.pt?Object.assign({},b.pt):null;const B=SITE_BBOX,W=600,H=360,toXY=p=>({x:(p.lng-B.w)/(B.e-B.w)*W,y:(B.n-p.lat)/(B.n-B.s)*H});
-  openModal({size:'mid',render:m=>{const xy=pt&&toXY(pt);return {title:'Указать на карте',sub:'Нажмите на место, где находится офис',body:`<div class="se-map"><svg viewBox="0 0 ${W} ${H}" id="mp-svg" role="img" aria-label="Схема города: нажмите, чтобы поставить точку">
-      <rect width="${W}" height="${H}" class="mp-bg"/>${Array.from({length:13},(_,i)=>`<line x1="${i*50}" y1="0" x2="${i*50+20}" y2="${H}" class="mp-st"/>`).join('')}${Array.from({length:8},(_,i)=>`<line x1="0" y1="${i*50+10}" x2="${W}" y2="${i*50}" class="mp-st"/>`).join('')}
-      <path d="M0 90 C150 70 300 110 600 80" class="mp-rv"/><rect x="250" y="150" width="70" height="50" class="mp-pk"/><text x="12" y="${H-12}" class="mp-tx">Бишкек · схема для прототипа</text>
-      ${xy?`<g transform="translate(${xy.x},${xy.y})"><path d="M0 0 C-10 -14 -12 -20 -12 -26 a12 12 0 0 1 24 0 c0 6 -2 12 -12 26z" class="mp-pin"/><circle cy="-26" r="4.5" fill="#fff"/></g>`:''}</svg></div>
-      <p class="hint">${pt?`Точка: ${pt.lat.toFixed(5)}, ${pt.lng.toFixed(5)}`:'Точка не поставлена'}</p>`,foot:`<button class="btn ghost" data-close>Отмена</button><button class="btn cta" id="mp-ok" ${pt?'':'disabled'}>Сохранить</button>`,
-    mount(el){const sv=$('#mp-svg',el);sv.onclick=e=>{const r=sv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*W,y=(e.clientY-r.top)/r.height*H;pt={lat:B.n-y/H*(B.n-B.s),lng:B.w+x/W*(B.e-B.w)};m.draw()};
-      $('#mp-ok',el).onclick=()=>{m.close();seChange(()=>{b.pt=pt},'mpt');toast('Место на карте сохранено','check')}}}}})}
+function siteMapDlg(b){let pt=sitePtOf(seD(),b);pt=pt?Object.assign({},pt):null;
+  openModal({size:'mid',render:m=>({title:'Указать на карте',sub:'Передвиньте карту к офису и нажмите на него — там встанет метка. «+» и «−» — приблизить и отдалить',
+    body:`<div class="se-map">${stMapHtml(pt,{mode:'edit',pick:true,z:pt?17:13})}</div><p class="hint" id="mp-t">${pt?`Метка: ${pt.lat.toFixed(5)}, ${pt.lng.toFixed(5)}`:'Метка не поставлена'}</p>`,foot:`<button class="btn ghost" data-close>Отмена</button><button class="btn cta" id="mp-ok" ${pt?'':'disabled'}>Сохранить</button>`,
+    mount(el){stMapMount(el,p=>{pt=p;$('#mp-t',el).textContent=`Метка: ${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`;$('#mp-ok',el).disabled=false});
+      $('#mp-ok',el).onclick=()=>{m.close();seChange(D=>{b.pt=pt;const o=D.blocks.find(x=>(x.k==='map'||x.k==='contacts')&&x!==b&&!x.pt);if(o)o.pt=Object.assign({},pt)},'mpt');toast('Место на карте сохранено','check')}}})})}
+
+/* ═════════════ Перетаскивание и размеры блоков (замечания к v212) ═════════════ */
+// Ярлык блока: тянуть выше или ниже — новое место; к левому или правому краю другого блока — встать с ним в один ряд (до 4 блоков в ряду)
+function seDropZone(ev,s,tb){const r=s.getBoundingClientRect();if(tb.k==='head')return 'after';if(tb.k==='foot')return 'before';const fx=(ev.clientX-r.left)/r.width,fy=(ev.clientY-r.top)/r.height;return fx<.22?'left':fx>.78?'right':fy<.5?'before':'after'}
+function seDragStart(e,cv,id){const b=seBlock(id),sec=b&&$('#sb-'+id,cv);if(!sec)return;
+  const ghost=document.createElement('div');ghost.className='se-ghost';ghost.innerHTML=ic(SITE_BL[b.k][2],'sm')+'<span>'+esc(SITE_BL[b.k][1])+'</span>';document.body.appendChild(ghost);
+  const ind=document.createElement('div');ind.className='se-dropl';ind.hidden=true;document.body.appendChild(ind);sec.classList.add('st-dragging');document.body.classList.add('se-dragging');let tgt=null;
+  const mv=ev=>{ghost.style.transform=`translate(${ev.clientX+14}px,${ev.clientY+10}px)`;const cr=cv.getBoundingClientRect();if(ev.clientY<cr.top+44)cv.scrollTop-=16;else if(ev.clientY>cr.bottom-44)cv.scrollTop+=16;
+    ghost.hidden=true;const el=document.elementFromPoint(ev.clientX,ev.clientY);ghost.hidden=false;const s=el&&el.closest('[data-sb]');tgt=null;ind.hidden=true;
+    if(!s||!cv.contains(s)||s.dataset.sb===id)return;const tb=seBlock(s.dataset.sb);if(!tb)return;const zone=seDropZone(ev,s,tb);tgt={id:tb.id,zone};ind.hidden=false;
+    const r=s.getBoundingClientRect();if(zone==='left'||zone==='right')Object.assign(ind.style,{left:(zone==='left'?r.left:r.right)-3+'px',top:r.top+'px',width:'6px',height:r.height+'px'});
+    else{const rr=(s.closest('.st-gr')||s).getBoundingClientRect();Object.assign(ind.style,{left:rr.left+'px',top:(zone==='before'?rr.top:rr.bottom)-3+'px',width:rr.width+'px',height:'6px'})}
+    ind.dataset.z=zone};
+  const end=ev=>{document.removeEventListener('pointermove',mv);document.removeEventListener('pointerup',end);document.removeEventListener('pointercancel',end);
+    [ghost,ind].forEach(x=>x.parentNode&&x.parentNode.removeChild(x));sec.classList.remove('st-dragging');document.body.classList.remove('se-dragging');if(tgt&&ev.type==='pointerup')seDrop(id,tgt.id,tgt.zone)};
+  document.addEventListener('pointermove',mv);document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end);mv(e)}
+function seDrop(id,tid,zone){const D=seD(),A0=D.blocks.filter(x=>x.id!==id),t=A0.find(x=>x.id===tid);if(!t)return;
+  if(zone==='left'||zone==='right'){const row=stRows(A0).find(r=>r.bs.includes(t));if(row.bs.length+1>SITE_ROW_MAX){toast(`В одном ряду не больше ${SITE_ROW_MAX} блоков`,'alert',true);return}}
+  seChange(D=>{const b=D.blocks.find(x=>x.id===id),A=D.blocks.filter(x=>x.id!==id),t=A.find(x=>x.id===tid);if(!b||!t)return;
+    if(zone==='left'||zone==='right'){const mem=stRows(A).find(r=>r.bs.includes(t)).bs,n=mem.length+1,sum=mem.reduce((a,x)=>a+stW(x),0);let bw=stW(b);
+      if(sum+bw>12){if(12-sum>=3)bw=12-sum;else{const each=Math.floor(12/n);mem.forEach(x=>{x.w=each});bw=12-each*(n-1)}}
+      b.w=bw;A.splice(A.indexOf(t)+(zone==='right'?1:0),0,b)}
+    else{const row=stRows(A).find(r=>r.bs.includes(t)).bs;let i=zone==='before'?A.indexOf(row[0]):A.indexOf(row[row.length-1])+1;i=Math.max(1,Math.min(A.length-1,i));A.splice(i,0,b)}
+    D.blocks=A;SE.sel=id},'drop');toast('Блок перенесён','grip')}
+// Правый край — ширина по сетке из 12 колонок (от 3 до 12), нижний край — высота от 120 до 900 px; двойное нажатие на нижний край — высота «Авто»
+function seResizeStart(e,cv,kind,id){const b=seBlock(id),sec=b&&$('#sb-'+id,cv);if(!sec)return;const cell=sec.classList.contains('st-cell'),grid=cell?sec.closest('.st-g12'):$('.st-in',sec)||sec;
+  const gr=grid.getBoundingClientRect(),sr=sec.getBoundingClientRect(),wrap=sec.closest('.st-wrap'),zf=wrap&&wrap.offsetWidth?wrap.getBoundingClientRect().width/wrap.offsetWidth:1,col=gr.width/12,left=cell?sr.left:gr.left;
+  const badge=document.createElement('div');badge.className='se-rzbadge';document.body.appendChild(badge);const box=document.createElement('div');box.className='se-rzbox';document.body.appendChild(box);document.body.classList.add('se-dragging');
+  const h0=sec.offsetHeight;let val=kind==='w'?stW(b):b.h||Math.round(h0/10)*10;
+  const mv=ev=>{if(kind==='w'){val=Math.max(3,Math.min(12,Math.round((ev.clientX-left)/col)));Object.assign(box.style,{left:left+'px',top:sr.top+'px',width:Math.round(val*col)+'px',height:sr.height+'px'});
+      badge.textContent=(SITE_W.find(x=>x[0]===val)||[0,val+'/12'])[1]+(val<12?' ряда':'')}
+    else{val=Math.max(SITE_H_MIN,Math.min(SITE_H_MAX,Math.round((h0+(ev.clientY-e.clientY)/zf)/10)*10));sec.style.minHeight=val+'px';box.style.display='none';badge.textContent=val+' px'}
+    badge.style.transform=`translate(${ev.clientX+14}px,${ev.clientY+12}px)`};
+  const end=ev=>{document.removeEventListener('pointermove',mv);document.removeEventListener('pointerup',end);document.removeEventListener('pointercancel',end);[badge,box].forEach(x=>x.parentNode&&x.parentNode.removeChild(x));document.body.classList.remove('se-dragging');
+    if(ev.type!=='pointerup'){seRedraw('canvas');return}const was=kind==='w'?stW(b):b.h;if(val===was){sec.style.minHeight='';return}seChange(()=>{if(kind==='w')b.w=val;else b.h=val;SE.sel=id},'rz')};
+  document.addEventListener('pointermove',mv);document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end);mv(e)}
+// Выбор значка: векторные значки программы
+function siteIconDlg(cur,done){openModal({size:'mid',render:m=>({title:'Значок',sub:'Векторный значок: цвет берётся из оформления сайта',body:`<div class="se-icons">${siteIcons().map(k=>`<button type="button" class="se-ico${cur===k?' on':''}" data-ico="${k}" aria-label="Значок ${k}" aria-pressed="${cur===k}">${ic(k)}</button>`).join('')}</div>`,
+  foot:`<button class="btn ghost" data-ico="">Без значка</button><button class="btn" data-close>Отмена</button>`,mount(el){$$('[data-ico]',el).forEach(b=>b.onclick=()=>{m.close();done(b.dataset.ico)})}})})}
+// «Команда» из справочника сотрудников: имя и должность (название роли) на момент добавления, фото — вручную
+function seTeamEmpDlg(b){const have=new Set((b.items||[]).map(x=>x.emp).filter(Boolean)),list=EMP.filter(e=>e.active!==false),sel=new Set();
+  openModal({form:true,render:m=>({title:'Добавить из сотрудников',sub:'Имя и должность подставятся в блок «Команда»; фото загрузите сами',body:list.length?`<div class="se-emps">${list.map(e=>{const r=(ROLES.find(x=>x.id===e.role)||{}).name||'';return `<label class="check-row${have.has(e.id)?' dis':''}"><input type="checkbox" data-em="${e.id}" ${have.has(e.id)?'disabled checked':sel.has(e.id)?'checked':''}><span class="grow"><b>${esc(e.fio)}</b><div class="hint">${esc(r)}${have.has(e.id)?' · уже в блоке':''}</div></span></label>`}).join('')}</div><p class="hint">Добавляйте только тех, кто согласен, чтобы его имя было на сайте.</p>`:'<p class="hint">В «Сотрудниках» никого нет</p>',
+    foot:`<button class="btn ghost" data-close>Отмена</button><button class="btn cta" id="em-ok">Добавить</button>`,
+    mount(el){$('#em-ok',el).onclick=()=>{const ids=$$('[data-em]:not([disabled])',el).filter(x=>x.checked).map(x=>x.dataset.em);if(!ids.length){toast('Отметьте сотрудников','alert',true);return}
+      const room=SITE_ITEMS_MAX-(b.items||[]).length;if(ids.length>room){toast(`В блоке до ${SITE_ITEMS_MAX} человек`,'alert',true);return}
+      m.close();seChange(()=>{b.items=b.items||[];ids.forEach(id=>{const e=EM[id]||EMP.find(x=>String(x.id)===id);if(!e)return;b.items.push({name:e.fio,role:(ROLES.find(x=>x.id===e.role)||{}).name||'',photo:null,emp:e.id})})},'emp');toast(`Добавлено в «Команду»: ${ids.length}`,'users')}}})})}

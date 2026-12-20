@@ -691,6 +691,10 @@ const t=(e.indicators||[]).find(x=>x.name==='ФОТ');
     const o=db.organization;if(o&&Array.isArray(o.pageSec)&&!o.pageSec.includes('msg'))o.pageSec.push('msg');
     const dd=DBSRC.demo&&DBSRC.demo.db;if(db.meta.mode!=='empty'&&dd&&o&&dd.organization){if(o.features&&o.features.site==null)o.features.site=!!dd.organization.features.site;if(!o.email&&dd.organization.email)o.email=dd.organization.email;if(!o.site&&dd.organization.site)o.site=structuredClone(dd.organization.site);
       (db.platformOrgs||[]).forEach(p=>{const f=(dd.platformOrgs||[]).find(x=>x.id===p.id);if(f&&f.site&&!p.site)p.site=structuredClone(f.site)})}}
+  // Замечания к v212 (20.12.2026): 16 шаблонов сайта с сеткой рядов, темы «светлая / белая / тёмная / тёплая тёмная»; в демо — новый сайт-образец; свои шаблоны администратора остаются
+  if(!db.meta.p2012b){db.meta.p2012b=1;const R=db.ref,nt=r.siteTemplates||[];if(Array.isArray(R.siteTemplates)){const ids=new Set(nt.map(t=>t.id)),own=R.siteTemplates.filter(t=>!ids.has(t.id));R.siteTemplates.length=0;R.siteTemplates.push(...structuredClone(nt),...own)}
+    const o=db.organization,dd=DBSRC.demo&&DBSRC.demo.db,fix=sn=>{if(sn&&sn.theme&&!sn.theme.mode){sn.theme.mode=sn.theme.dark?'dark':'white';delete sn.theme.dark}};
+    if(o&&o.site){if(db.meta.mode!=='empty'&&dd&&dd.organization&&dd.organization.site&&!o.site.v213)o.site=structuredClone(dd.organization.site);else{fix(o.site.draft);fix(o.site.pub);(o.site.vers||[]).forEach(fix)}}}
   if(db.organization&&db.organization.payFirst==null)db.organization.payFirst=true;
   // Доработки 05.12.2026, П3 (ТЗ ed309): «Статус «В работе» у отчётов» включён, если такие отчёты уже есть; «Частичная оплата налога» — выключена
   if(db.organization&&db.organization.workSt==null)db.organization.workSt=(db.reports||[]).some(x=>x.status==='В работе'&&!x.superseded);
