@@ -304,3 +304,11 @@ details.se-lay>summary::after{order:2}details.se-lay>summary .hint{order:3}
   .st-head.st-mopen .st-menu{display:flex;flex-direction:column;gap:2px;position:absolute;left:0;right:0;top:100%;background:var(--sbg);border-bottom:1px solid var(--sbd);padding:8px 16px 12px;z-index:5;white-space:normal}
   .st-head.st-mopen .st-menu a{padding:8px 0;font-size:16px}.st-head.st-mopen.st-bg-dark .st-menu{background:#0f172a}.st-head.st-mopen.st-bg-accent .st-menu{background:var(--sa)}
   .st-head{position:sticky}.st-head .st-in{position:static}}
+/* «Наши клиенты» (доработки 20.12.2026, П7): логотип слева, название и описание справа */
+.st-cli{flex-direction:row;align-items:center;gap:14px;text-align:left}
+.st-cli-logo{width:64px;height:64px;flex:none;border-radius:14px;overflow:hidden;margin:0}
+.st-cli-logo img{object-fit:contain;background:#fff}
+.st-cli0{display:grid;place-items:center;background:var(--scard);color:var(--sa);font-weight:700;font-size:20px;border:1px solid var(--sbd)}
+.st-cli-t{min-width:0;display:flex;flex-direction:column;gap:2px}
+.st-cli-t .st-p{margin:0}
+.st-sub{margin:-4px 0 14px}
