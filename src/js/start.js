@@ -16,7 +16,9 @@ function dbApply(db){const o=dbOrg(),r=dbRef();
   permsBuild();kbBuild(db.ref.kbSteps);ORGS.forEach(orgBind);DB.meta=db.meta;ftInit();if(typeof OCD!=='undefined')Object.keys(OCD).forEach(k=>delete OCD[k]);
   dbPut(T,Object.fromEntries(RT.map(t=>[t.id,t])));dbPut(PH,Object.fromEntries(PHONES.map(p=>[p.cc,p])));
   dbPut(CPM,Object.fromEntries(CPS.map(c=>[c.id,c])));dbPut(EM,Object.fromEntries(EMP.map(e=>[e.id,e])));
-  CPID=nextNum(CPS);RID=nextNum(REPORTS);OPID=nextNum(OPS);TID=nextNum(TASKS,'t');HIXn=-1;newsSync();derive()}
+  CPID=nextNum(CPS);RID=nextNum(REPORTS);OPID=nextNum(OPS);TID=nextNum(TASKS,'t');HIXn=-1;newsSync();dueFixRun();derive()}
+// Пересчёт сроков несданных отчётов после правки справочника в новой версии (миграция ставит DB.meta.dueFix — причину для истории): как при сохранении вида в Админке
+function dueFixRun(){const why=DB.meta&&DB.meta.dueFix;if(!why)return;delete DB.meta.dueFix;if(typeof dueApply==='function')dueApply(true,why)}
 let dbT=null,dbWarned=false;
 function dbSave(){clearTimeout(dbT);dbT=null;try{localStorage.setItem(DB_KEY,JSON.stringify(dbSnap()))}catch(e){if(!dbWarned&&e&&e.name==='QuotaExceededError'){dbWarned=true;toast('Не удалось сохранить рабочие данные: в браузере не хватает места. Выгрузите TemDB.json','alert')}}}
 const dbSoon=()=>{clearTimeout(dbT);dbT=setTimeout(dbSave,700)};
@@ -50,7 +52,7 @@ function dbAct(k){
 // Каждое действие пользователя сохраняется в TemDB (localStorage) через 0,7 с; при закрытии страницы — сразу
 ['click','change','input','keydown','drop','paste'].forEach(ev=>document.addEventListener(ev,dbSoon,true));
 addEventListener('pagehide',()=>{if(dbT)dbSave()});document.addEventListener('visibilitychange',()=>{if(document.hidden&&dbT)dbSave()});
-derive();initTop();dbSave();
+dueFixRun();derive();initTop();dbSave();
 if(DBMISS.length)setTimeout(()=>toast('В сохранённых рабочих данных не хватало разделов: '+DBMISS.join(', ')+'. Они взяты из шаблона','alert'),600);
 if(!location.hash||location.hash==='#')history.replaceState(null,'','#home');
 ckBase();route();ckBar();renderSide();renderSheetDot();firstLogin('open');

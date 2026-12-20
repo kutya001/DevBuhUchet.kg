@@ -695,6 +695,17 @@ const t=(e.indicators||[]).find(x=>x.name==='ФОТ');
   if(!db.meta.p2012b){db.meta.p2012b=1;const R=db.ref,nt=r.siteTemplates||[];if(Array.isArray(R.siteTemplates)){const ids=new Set(nt.map(t=>t.id)),own=R.siteTemplates.filter(t=>!ids.has(t.id));R.siteTemplates.length=0;R.siteTemplates.push(...structuredClone(nt),...own)}
     const o=db.organization,dd=DBSRC.demo&&DBSRC.demo.db,fix=sn=>{if(sn&&sn.theme&&!sn.theme.mode){sn.theme.mode=sn.theme.dark?'dark':'white';delete sn.theme.dark}};
     if(o&&o.site){if(db.meta.mode!=='empty'&&dd&&dd.organization&&dd.organization.site&&!o.site.v213)o.site=structuredClone(dd.organization.site);else{fix(o.site.draft);fix(o.site.pub);(o.site.vers||[]).forEach(fix)}}}
+  // Доработки 20.12.2026 (ТЗ ed365): налоги — срочные правки до 01.01.2027 (патч налогового консультанта tz/data/taxes-patch-2026-12-20.json): календарь по Трудовому кодексу,
+  // ранние сроки ЕНД и финотчётности, «до начала месяца» (месяц −1), предел взносов и ставки общепита по датам; запись, изменённую в Админке (другая отметка изменения), не трогаем;
+  // сроки несданных отчётов пересчитываются по действующему правилу после загрузки данных (dueFix в start.js)
+  if(!db.meta.tax2012){db.meta.tax2012=1;const R=db.ref,H=R.holidays,rh=r.holidays||{};
+    if(H&&typeof H==='object'){['02-23','04-07','11-07','11-08'].forEach(k=>{if(H[k]!=null&&rh[k]==null)delete H[k]});['01-02','01-03','01-04','01-05','01-06','05-02','05-03','05-04','05-06','05-07','05-08','2027-01-27'].forEach(k=>{if(H[k]==null&&rh[k]!=null)H[k]=rh[k]})}
+    const dict=(o,k)=>((o&&o.dictionaries&&o.dictionaries[k])||{}).items;
+    const upd=(a,b,key,ids)=>{if(!Array.isArray(a)||!Array.isArray(b))return;ids.forEach(id=>{const n=b.find(x=>x[key]===id),i=a.findIndex(x=>x[key]===id);if(n&&i>=0&&(a[i]._ua||'')===(n._ua||''))a[i]=structuredClone(n)})};
+    upd(R.reportTypes,r.reportTypes,'id',['endo','endi','npa','fin','tf1q','tur1q','pkid','gam','pat','patw','soc']);
+    upd(R.taxes,r.taxes,'code',['НАЛ-02','НАЛ-03','НАЛ-14','ПЛТ-01','ПЛТ-04']);upd(R.enRates,r.enRates,'code',['ЕНС-12']);
+    upd(dict(R,'benefits'),dict(r,'benefits'),'code',['ЛЬГ-04','ЛЬГ-31']);upd(dict(R,'forms'),dict(r,'forms'),'code',['ФС-02']);upd(dict(R,'organs'),dict(r,'organs'),'code',['ОРГ-11']);
+    db.meta.dueFix='срочные налоговые правки 20.12.2026: календарь и сроки видов'}
   if(db.organization&&db.organization.payFirst==null)db.organization.payFirst=true;
   // Доработки 05.12.2026, П3 (ТЗ ed309): «Статус «В работе» у отчётов» включён, если такие отчёты уже есть; «Частичная оплата налога» — выключена
   if(db.organization&&db.organization.workSt==null)db.organization.workSt=(db.reports||[]).some(x=>x.status==='В работе'&&!x.superseded);
