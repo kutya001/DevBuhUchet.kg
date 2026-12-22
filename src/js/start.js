@@ -16,7 +16,7 @@ function dbApply(db){const o=dbOrg(),r=dbRef();
   permsBuild();kbBuild(db.ref.kbSteps);ORGS.forEach(orgBind);DB.meta=db.meta;ftInit();if(typeof OCD!=='undefined')Object.keys(OCD).forEach(k=>delete OCD[k]);
   dbPut(T,Object.fromEntries(RT.map(t=>[t.id,t])));dbPut(PH,Object.fromEntries(PHONES.map(p=>[p.cc,p])));
   dbPut(CPM,Object.fromEntries(CPS.map(c=>[c.id,c])));dbPut(EM,Object.fromEntries(EMP.map(e=>[e.id,e])));
-  CPID=nextNum(CPS);RID=nextNum(REPORTS);OPID=nextNum(OPS);TID=nextNum(TASKS,'t');HIXn=-1;newsSync();pfBellSeed();dueFixRun();derive()}
+  CPID=nextNum(CPS);RID=nextNum(REPORTS);OPID=nextNum(OPS);TID=nextNum(TASKS,'t');HIXn=-1;newsSync();pfBellSeed();dueFixRun();demoCalmRun();derive()}
 // Пересчёт сроков несданных отчётов после правки справочника в новой версии (миграция ставит DB.meta.dueFix — причину для истории): как при сохранении вида в Админке
 function dueFixRun(){const why=DB.meta&&DB.meta.dueFix;if(!why)return;delete DB.meta.dueFix;if(typeof dueApply==='function')dueApply(true,why)}
 let dbT=null,dbWarned=false;
@@ -47,12 +47,12 @@ function dbAct(k){
       if(!j||!j.meta||!['TemDB.json','demoDB.json'].includes(j.meta.file)){toast('Это не файл TemDB.json: нет блока meta с именем файла','alert');return}
       const {db,miss}=dbFill(j);const newer=(j.meta.version||1)>DB_VER;
       confirmDlg({title:'Загрузить TemDB.json?',text:`В файле: ${esc(dbSum(db))}. Сейчас в прототипе: ${esc(dbSum(dbOrg()))}. Текущие рабочие данные будут заменены.${miss.length?`<br><br><b>В файле не хватает разделов:</b> ${esc(miss.join(', '))}. Они будут взяты из пустого шаблона и refDB.json.`:''}${newer?'<br><br>Файл сделан более новой версией прототипа: незнакомые поля будут пропущены.':''}`,ok:'Загрузить',
-        run:()=>{db.meta=Object.assign({},j.meta,{file:'TemDB.json',version:DB_VER,mode:j.meta.mode||'demo'});DATA_MODE=db.meta.mode;store.set('data',DATA_MODE);dbApply(db);dbAfter('Рабочие данные загружены из файла')}})})};
+        run:()=>{db.meta=Object.assign({},j.meta,{file:'TemDB.json',version:DB_VER,mode:j.meta.mode||'demo',calm2212:j.meta.calm2212||TODAY});DATA_MODE=db.meta.mode;store.set('data',DATA_MODE);dbApply(db);dbAfter('Рабочие данные загружены из файла')}})})};
     inp.click()}}
 // Каждое действие пользователя сохраняется в TemDB (localStorage) через 0,7 с; при закрытии страницы — сразу
 ['click','change','input','keydown','drop','paste'].forEach(ev=>document.addEventListener(ev,dbSoon,true));
 addEventListener('pagehide',()=>{if(dbT)dbSave()});document.addEventListener('visibilitychange',()=>{if(document.hidden&&dbT)dbSave()});
-pfBellSeed();dueFixRun();derive();initTop();dbSave();
+pfBellSeed();dueFixRun();demoCalmRun();derive();initTop();dbSave();
 if(DBMISS.length)setTimeout(()=>toast('В сохранённых рабочих данных не хватало разделов: '+DBMISS.join(', ')+'. Они взяты из шаблона','alert'),600);
 if(!location.hash||location.hash==='#')history.replaceState(null,'','#home');
 ckBase();route();ckBar();renderSide();renderSheetDot();firstLogin('open');

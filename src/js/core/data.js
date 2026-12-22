@@ -713,9 +713,17 @@ const t=(e.indicators||[]).find(x=>x.name==='ФОТ');
   if(db.organization&&db.organization.repConfirm==null)db.organization.repConfirm=true;
   if(db.organization&&db.organization.taskConfirm==null)db.organization.taskConfirm=true;
   if(!db.kbProgress.u)db.kbProgress.u={};
+  // Доработки 22.12.2026: лендинг понятен сразу (П1–П12) — новые и изменённые тексты лендинга, шаблоны второго шага заявки; текст, который администратор уже поправил, не трогаем
+  if(!db.meta.land2212&&db.ref){db.meta.land2212=1;const R=db.ref,l=R.localization,rl=r.localization||[],old={"land.hero.title":"Отчёты, сроки и деньги клиентов бухгалтерской фирмы — в одной программе","land.hero.lead":"Отчёты создаются сами, сроки — по НК КР, напоминания — в Telegram","land.hero.note":"Работает в браузере на компьютере и телефоне — устанавливать ничего не нужно","land.btn.demo":"Посмотреть на демо-организацию","land.start.1.d":"Мы свяжемся, покажем программу и создадим вашу организацию","land.faq.7.a":"Да. «Посмотреть на демо-организацию» открывает программу с выдуманными данными прямо в браузере. Всё, что вы введёте, никуда не отправляется и пропадёт при обновлении страницы.","land.lead.sub":"Мы свяжемся, покажем программу и создадим вашу организацию","land.f.tgline":"После отправки подключите Telegram: через него придёт решение по заявке и ссылка для входа","land.ok.docs":"Заявка отправлена. Подключите Telegram, чтобы узнать решение","land.ok.tgon":"Заявка отправлена. Решение по заявке придёт в Telegram","land.consent.text":"Отправляя заявку, вы соглашаетесь, что Buhuchet.kg хранит ваши имя, название фирмы, телефон и Telegram, чтобы связаться с вами по заявке, в соответствии с Законом КР «Об информации персонального характера». Данные не передаются третьим лицам. Чтобы удалить заявку, напишите нам."},oldT={"tgLeadGot":"✅ Заявка получена, о решении сообщим здесь. Фирма: {фирма}.","tgLeadNo":"Отказ по заявке. Фирма: {фирма}. Причина: {причина}."};
+    if(Array.isArray(l)){l.forEach(x=>{const n=old[x.key]!=null&&x.ru===old[x.key]&&rl.find(y=>y.key===x.key);if(n)Object.assign(x,{ru:n.ru,_ua:n._ua,_ub:n._ub})});
+      rl.forEach((x,i)=>{if(l.some(y=>y.key===x.key))return;let j=-1;for(let k=i-1;k>=0&&j<0;k--)j=l.findIndex(y=>y.key===rl[k].key);l.splice(j<0?l.length:j+1,0,structuredClone(x))})}
+    const a=R.messageTemplates,rm=r.messageTemplates||{};if(a){Object.keys(oldT).forEach(k=>{if(a[k]===oldT[k]&&rm[k])a[k]=rm[k]});['tgLeadDocs','tgBtnLeadDocs'].forEach(k=>{if(a[k]==null&&rm[k]!=null)a[k]=rm[k]})}
+    const ka=(R.kbArticles||[]).find(x=>x.id==='a19_2'),kn=(r.kbArticles||[]).find(x=>x.id==='a19_2');if(ka&&kn&&typeof ka.html==='string'&&ka.html.includes('её комментарий дописывается к первой'))Object.assign(ka,{html:kn.html,_ua:kn._ua,_ub:kn._ub});
+    const n=R.templateNotes,rn=r.templateNotes||{};if(n)['tgLeadDocs','tgBtnLeadDocs'].forEach(k=>{if(n[k]==null&&rn[k]!=null)n[k]=rn[k]})}
   return {db,miss}}
 function dbFresh(mode){const db=structuredClone(mode==='empty'?DBSRC.empty.db:DBSRC.demo.db);delete db.ref;
   db.meta={file:'TemDB.json',version:DB_VER,mode,from:DB_FILES[mode==='empty'?'empty':'demo'],created:TODAY+' '+bishkekNow().hm};
+  if(mode!=='empty')db.meta.calmNew=1;
   const f=dbFill(db).db;if(mode==='empty')f.organization.created=TODAY;return f}
 function dbBoot(){let s=null;try{s=JSON.parse(localStorage.getItem(DB_KEY)||'null')}catch(e){}
   if(s&&s.meta&&s.meta.file==='TemDB.json'){const f=dbFill(s);DBMISS=f.miss;return f.db}

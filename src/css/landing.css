@@ -662,3 +662,46 @@ body.demo-on .app{height:calc(100% - var(--demo-h,46px));margin-top:var(--demo-h
 .lp-anim .fx .f18-s{animation:lp-f10 1s cubic-bezier(.3,.6,.3,1)}
 .lp-fi .f19-d{transform-origin:50% 50%}.lp-fi .f19-k{stroke-dasharray:1;stroke-dashoffset:0}
 .lp-anim .fx .f19-d{animation:lp-f8 .45s cubic-bezier(.3,1.5,.5,1) calc(.15s + var(--i)*.18s) backwards}
+
+/* Доработки 22.12.2026: лендинг понятен сразу */
+/* П1: строка с ценой под кнопками первого экрана */
+.lp-hero .lp-note{align-items:flex-start;line-height:1.45}.lp-hero .lp-note svg{margin-top:2px}
+/* П5: цена */
+.lp-pr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:28px 40px;align-items:start}
+.lp-pr-main{background:var(--raised);border:1px solid var(--border);border-radius:var(--r-xl);padding:24px;display:flex;flex-direction:column;gap:18px;align-items:flex-start}
+.lp-pr-big{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.lp-pr-big b{font-size:56px;line-height:1;font-weight:800;letter-spacing:-.03em}
+.lp-pr-big span{font-size:16px;color:var(--muted)}
+.lp-pr-l{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;font-size:15px;line-height:1.45}
+.lp-pr-l li,.lp-pr-ex{display:flex;gap:9px;align-items:flex-start}
+.lp-pr-l svg{color:var(--green);flex:none;margin-top:2px}
+.lp-pr-r h3{margin:0 0 12px;font-size:17px}
+.lp-pr-t{list-style:none;margin:0;padding:0;border:1px solid var(--border);border-radius:var(--r-xl);background:var(--raised);overflow:hidden}
+.lp-pr-t li{display:grid;grid-template-columns:minmax(0,1fr) auto 92px;gap:12px;align-items:baseline;padding:12px 18px;border-top:1px solid var(--border);font-size:15px}
+.lp-pr-t li:first-child{border-top:0}
+.lp-pr-t b{font-size:16.5px;white-space:nowrap}
+.lp-pr-t small{font-size:13.5px;color:var(--muted);text-align:right;white-space:nowrap}
+.lp-pr-ex{margin:14px 0 0;font-size:15px;line-height:1.45}.lp-pr-ex svg{color:var(--blue);flex:none;margin-top:2px}
+/* П12: контакты видны сразу, отзыв фирмы */
+.lp-cont h3{margin:0 0 4px;font-size:17px}
+.lp-quote{margin:0;max-width:820px;background:var(--raised);border:1px solid var(--border);border-radius:var(--r-xl);padding:24px}
+.lp-quote blockquote{margin:0;font-size:18px;line-height:1.55;white-space:pre-line}
+.lp-quote figcaption{margin-top:12px;color:var(--muted);font-size:14.5px}
+/* П9: «С чего начать» в демо-организации */
+.ds-steps{flex:1 1 100%;display:flex;align-items:center;gap:8px;min-width:0}
+.ds-steps>b{white-space:nowrap}
+.ds-st{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:7px;min-height:32px;padding:3px 12px 3px 4px;border:1px solid var(--border-strong);border-radius:999px;background:var(--raised);color:var(--text);font-weight:600;cursor:pointer;white-space:nowrap}
+.ds-st:hover{border-color:var(--accent)}
+.ds-st:focus-visible,.ds-x:focus-visible{outline:2px solid var(--b-blue);outline-offset:2px}
+.ds-st i{flex:none;width:23px;height:23px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:var(--on-accent);font-style:normal;font-size:12.5px;font-weight:700}
+.ds-st.ok i{background:var(--green)}
+.ds-x{all:unset;box-sizing:border-box;display:grid;place-items:center;width:32px;height:32px;border-radius:8px;color:var(--muted);cursor:pointer}
+@media (max-width:1023px){.lp-pr{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:767px){
+  .lp-pr-main{padding:20px 16px}.lp-pr-main .btn{width:100%;justify-content:center}.lp-pr-big b{font-size:48px}
+  .lp-pr-t li{padding:12px 14px;grid-template-columns:minmax(0,1fr) auto 78px;gap:10px}
+  .lp-start .lp-steps li p{grid-column:2}
+  .lp-ok .lp-cta-row .btn{white-space:normal}
+  .ds-steps{gap:6px;overflow-x:auto;scrollbar-width:none}.ds-steps::-webkit-scrollbar{display:none}
+  .ds-steps>b{display:none}.ds-st{padding-right:10px;gap:5px;font-size:12.5px}.ds-x{margin-left:auto;flex:none}
+}

@@ -2,7 +2,7 @@
 // Лендинг buhuchet.kg для гостей (ТЗ «Лендинг — buhuchet.kg для гостей», решение заказчика 01.11.2026)
 /* ═════════════ Лендинг ═════════════ */
 // В прототипе открывается поверх программы по адресу #landing и ссылкой «О платформе» на экране входа. Все тексты — группа «Лендинг» в «Локализации» (Админка)
-const LAND={open:false,back:'',title0:'',test:false,netErr:false,sent:null,sentLead:null,menu:false,shot:0,io:null,vis:{},rv:null,ro:null,tm:[],raf:0,braf:0,more:{},intro:false};
+const LAND={open:false,docs:null,back:'',title0:'',test:false,netErr:false,sent:null,sentLead:null,menu:false,shot:0,io:null,vis:{},rv:null,ro:null,tm:[],raf:0,braf:0,more:{},intro:false};
 const LT=(k,v)=>{const x=L10N.find(y=>y.key===k);let t=x?x.ru:'';if(v)Object.entries(v).forEach(([a,b])=>{t=t.split('{'+a+'}').join(b)});return t};
 const LE=(k,v)=>esc(LT(k,v));
 const landRM=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -10,7 +10,7 @@ const landRM=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 function landRoute(){const h=location.hash;if(h!=='#landing'&&h!=='#landing/lead')return false;if(DEMO.build){location.replace(BU_DEMO.site);return true}
   if(DEMO.on)demoOff();landShow();if(h==='#landing/lead'){history.replaceState(history.state,'','#landing');setTimeout(()=>landGo('lead',!LAND.sent),60)}return true}
 function landShow(){let el=$('#land');if(!el){el=document.createElement('div');el.id='land';el.className='land';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','Лендинг buhuchet.kg');document.body.append(el)}
-  const fresh=!LAND.open;if(fresh){LAND.back=S.mod?'#'+S.mod+(S.tab?'.'+S.tab:''):'#home';LAND.title0=document.title;LAND.sent=null;LAND.shot=0;LAND.more={}}
+  const fresh=!LAND.open;if(fresh){LAND.back=S.mod?'#'+S.mod+(S.tab?'.'+S.tab:''):'#home';LAND.title0=document.title;LAND.sent=null;LAND.docs=null;LAND.shot=0;LAND.more={}}
   LAND.open=true;el.hidden=false;document.body.classList.add('land-on');document.title=LT('land.title');if(fresh)buIntro();landDraw()}
 // Тема лендинга — та же, что в программе: по умолчанию светлая, кнопка меняет её волной и запоминает (setTheme в ui/shell.js)
 function landThemeToggle(b){setTheme(effTheme()==='dark'?'light':'dark',b)}
@@ -26,12 +26,21 @@ function landContacts(){const ph=LT('land.c.phone').trim(),tg=LT('land.c.tg').tr
   if(tg)out.push(`<a href="https://t.me/${esc(tg.replace(/^@/,''))}" target="_blank" rel="noopener">${ic('tg')}<span>${esc(tg)}</span></a>`);
   if(em)out.push(`<a href="mailto:${esc(em)}">${ic('mail')}<span>${esc(em)}</span></a>`);return out}
 
+// Цена для лендинга: за клиента в месяц, скидки за срок и пример на 30 клиентов — из действующих «Цен и реквизитов» платформы
+const LAND_EX=30;
+function landPrice(){const p=DB.ref.subPrices||{},cp=+p.cp||0,first=+p.first||0,ks=(DB.ref.subKinds||[]).filter(k=>k.active!==false).sort((a,b)=>a.months-b.months).map(k=>({name:k.name,months:k.months,disc:+k.disc||0,cp:fmtM(cp*(100-(+k.disc||0))/100,false)})),m=cp*LAND_EX;
+  return {цена:fmtM(cp,false),шаг:p.step||10,первый:first,скидка:Math.max(0,...ks.map(k=>k.disc)),клиентов:LAND_EX,месяц:fmtM(m,false),начало:fmtM(m*(100-first)/100,false),kinds:ks}}
+
 /* Картинки — экраны демо-организации, нарисованные по demoDB.json (выдуманные контрагенты и суммы). В рабочей версии — сжатые снимки экрана */
-function landDemo(){const d=DBSRC.demo.db||{},cps=Object.fromEntries((d.contractors||[]).map(c=>[c.id,c])),emp=Object.fromEntries((d.employees||[]).map(e=>[e.id,e]));
+// Доработки 22.12.2026, П2: демо-данные сначала приводятся к сегодняшнему дню (demoCalm, demo.js) — почти всё сдано, видны две просрочки и ближайшие сроки
+let LAND_DEMO=null;
+function landDemo(){if(LAND_DEMO&&LAND_DEMO.day===TODAY)return LAND_DEMO;const src=DBSRC.demo.db||{},d=demoCalm({contractors:src.contractors||[],employees:src.employees||[],reports:structuredClone(src.reports||[]),moneyOps:[],history:[]},{late:2}),cps=Object.fromEntries((d.contractors||[]).map(c=>[c.id,c])),emp=Object.fromEntries((d.employees||[]).map(e=>[e.id,e]));
   const reps=(d.reports||[]).filter(r=>r.status!=='Не требуется'&&!r.superseded&&cps[r.cp]&&T[r.t]);const open=reps.filter(r=>OPEN.has(r.status)).sort((a,b)=>a.due<b.due?-1:1);
   // Картинка — у сроков рядом с сегодняшним днём: просрочка за последний месяц, ближайшие сроки, сдано за месяц
   const wk=addDays(TODAY,7),m0=addDays(TODAY,-30),late=open.filter(r=>r.due<TODAY&&r.due>=m0),next=open.filter(r=>r.due>=TODAY);
-  return {cps,emp,reps,rows:[...late.slice(-2),...next].slice(0,6),over:late.length,week:next.filter(r=>r.due<=wk).length,done:reps.filter(r=>r.status==='Сдан'&&(r.subDate||'')>=m0&&(r.subDate||'')<=TODAY).length}}
+  // В строках картинки: одна просрочка, три ближайших срока и два недавно сданных
+  const sent=reps.filter(r=>r.status==='Сдан'&&(r.subDate||'')>=m0&&r.due<=TODAY).sort((a,b)=>a.due<b.due?1:-1),uniq=(a,n)=>{const s=new Set();return a.filter(r=>!s.has(r.cp)&&s.add(r.cp)).slice(0,n)};
+  return LAND_DEMO={day:TODAY,cps,emp,reps,rows:[...late.slice(-1),...uniq(next,3),...uniq(sent,2)],over:late.length,week:next.filter(r=>r.due<=wk).length,done:reps.filter(r=>r.status==='Сдан'&&(r.subDate||'')>=m0&&(r.subDate||'')<=TODAY).length}}
 const lshMods=()=>['home','cps','reports','fin','tasks','staff'].map(id=>BIZ.find(b=>b.id===id)).filter(Boolean);
 function lshTop(url){return `<div class="lsh-top"><i></i><i></i><i></i><span>${esc(url)}</span></div>`}
 function lshPlates(D,phone){return `<div class="lsh-pl"><div class="r"><b>${D.over}</b><small>Просрочено</small></div><div class="y"><b>${D.week}</b><small>На этой неделе</small></div>${phone?'':`<div class="g"><b>${D.done}</b><small>Сдано за 30 дней</small></div>`}</div>`}
@@ -46,18 +55,22 @@ function lshCard(D){const c=D.cps[1]||Object.values(D.cps)[0];if(!c)return '';co
     <div class="lsh-kv"><div><small>ИНН</small><b class="mono">${esc(c.inn)}</b></div><div><small>Ответственный</small><b>${esc(e?e.short:'—')}</b></div><div><small>Руководитель</small><b>${esc(c.head||'—')}</b></div><div><small>На обслуживании с</small><b>${c.start?fmtD(c.start):'—'}</b></div></div>
     <table class="lsh-t"><thead><tr><th style="width:34%">Отчёт</th><th style="width:20%">Период</th><th style="width:24%">Статус</th><th class="num c-sum" style="width:22%">К уплате</th></tr></thead><tbody>${rs.map(r=>`<tr><td>${esc(T[r.t].short)}</td><td>${esc(r.plabel||'')}</td><td>${pill(r.status,ST)}</td><td class="num c-sum">${r.sum!=null?fmtM(r.sum,false):'—'}</td></tr>`).join('')}</tbody></table></div></div></div>`}
 
+// Доработки 22.12.2026 (П3): порядок — кому подходит, что меняется, возможности, как выглядит, видео, цена, как начать, безопасность, герб, отзыв, вопросы, заявка;
+// пояснения в «Кому подходит», «Как начать» и «Безопасность» видны сразу (П4)
 // v78 (Кутман 08.11.2026): лендинг минималистичный — в блоке видны только заголовки, подробности раскрывает «Подробнее»; у каждого блока своя анимация
 function landDraw(){const el=$('#land');if(!el||!LAND.open)return;const D=landDemo(),N=landNums(),M=LAND.more||(LAND.more={});
-  const nav=[['features','land.nav.features'],['start','land.nav.start'],['security','land.nav.security'],['faq','land.nav.faq']].map(([id,k])=>`<button type="button" data-lp-go="${id}">${LE(k)}</button>`).join('');
+  const nav=[['features','land.nav.features'],['price','land.nav.price'],['start','land.nav.start'],['security','land.nav.security'],['faq','land.nav.faq']].map(([id,k])=>`<button type="button" data-lp-go="${id}">${LE(k)}</button>`).join('');
   const bar=`<div class="pub-bar land-bar"><span class="pub-proto">${ic('eye','sm')}<span>Прототип: страница, которую гость видит на buhuchet.kg без входа</span></span><span class="pub-url">${ic('lock','sm')}<span class="mono">${LAND.test?'test.buhuchet.kg':'buhuchet.kg'}</span></span><label class="lp-pt"><input type="checkbox" id="lp-test" ${LAND.test?'checked':''}>Тестовый стенд</label><label class="lp-pt"><input type="checkbox" id="lp-net" ${LAND.netErr?'checked':''}>Нет связи при отправке</label><button type="button" class="btn sm" id="lp-intro-r">${ic('play','sm')}Заставка</button><button type="button" class="btn sm" id="land-x">${ic('x','sm')}${S.loggedIn===false?'Вернуться ко входу':'Вернуться в программу'}</button></div>`;
   const head=`<header class="lp-head"><div class="lp-wrap lp-head-in"><button type="button" class="lp-logo" data-lp-top aria-label="Buhuchet.kg — в начало страницы">${landLogo()}<span><span class="lp-bn">Buhuchet.kg</span><span class="lp-bs">${LE('land.brand.sub')}</span></span></button>
     <nav class="lp-nav" aria-label="Разделы страницы">${nav}</nav><div class="lp-head-r"><button type="button" class="linkbtn lp-demo-l lp-hide-m" data-lp-demo>${LE('land.nav.demo')}</button><button type="button" class="icon-btn lp-theme" data-lp-theme aria-label="${LE('land.btn.theme')}" title="${LE('land.btn.theme')}">${ic(effTheme()==='dark'?'sun':'moon')}</button><button type="button" class="btn" data-lp-login>${LE('land.btn.login')}</button><button type="button" class="btn cta lp-hide-m" data-lp-lead>${LE('land.btn.lead')}</button><button type="button" class="icon-btn lp-burger" data-lp-menu aria-expanded="${LAND.menu}" aria-controls="lp-menu" aria-label="${LE('land.btn.menu')}">${ic(LAND.menu?'x':'menu')}</button></div></div>
     <div class="lp-menu" id="lp-menu" ${LAND.menu?'':'hidden'}><nav aria-label="Разделы страницы">${nav}</nav><button type="button" class="btn cta" data-lp-lead>${LE('land.btn.lead')}</button><button type="button" class="btn" data-lp-demo>${LE('land.btn.demo')}</button></div></header>`;
+  // Цена — из «Цены и реквизиты» Админки (subPrices, subKinds), а не вручную
+  const P=landPrice();
   // Видео лендинга (решение заказчика 08.11.2026): отмеченные администратором платформы «Показывать на лендинге», по «Порядку на лендинге»
   const LV=vidLand();
   // Первый экран: заголовок, одна строка, две кнопки, картинка; внизу «Листайте вниз» — отсюда начинается линия Бернулли
-  const hero=`<section class="lp-hero lp-live" id="lp-hero">${landHeroBg()}<div class="lp-wrap lp-hero-in"><div class="lp-hero-tx"><h1 class="rv">${LE('land.hero.title')}</h1><p class="lp-hero-p rv" style="--d:1">${LE('land.hero.lead')}</p><div class="lp-cta-row rv" style="--d:2"><button type="button" class="btn cta lp-lg" data-lp-lead>${LE('land.btn.lead')}</button><button type="button" class="btn lp-lg" data-lp-demo>${LE('land.btn.demo')}</button></div>${LV[0]?`<button type="button" class="lp-vlink rv" style="--d:3" data-lp-vid="${LV[0].id}"><span class="lp-vlink-i">${ic('pl','sm')}</span><span>${LE('land.video.watch')} · ${vidT(LV[0].dur)}</span></button>`:''}</div>
-    <div class="lp-hero-pic" role="img" aria-label="Экран «Отчеты для сдачи» на компьютере и на телефоне">${lshDesk(D,true)}${lshPhone(D)}</div></div><button type="button" class="lp-scroll" data-lp-go="emb"><i aria-hidden="true"></i><span>${LE('land.scroll')}</span></button></section>`;
+  const hero=`<section class="lp-hero lp-live" id="lp-hero">${landHeroBg()}<div class="lp-wrap lp-hero-in"><div class="lp-hero-tx"><h1 class="rv">${LE('land.hero.title')}</h1><p class="lp-hero-p rv" style="--d:1">${LE('land.hero.lead')}</p><div class="lp-cta-row rv" style="--d:2"><button type="button" class="btn cta lp-lg" data-lp-lead>${LE('land.btn.lead')}</button><button type="button" class="btn lp-lg" data-lp-demo>${LE('land.btn.demo')}</button></div><p class="lp-note rv" style="--d:3">${ic('check','sm')}<span>${LE('land.hero.note',P)}</span></p>${LV[0]?`<button type="button" class="lp-vlink rv" style="--d:3" data-lp-vid="${LV[0].id}"><span class="lp-vlink-i">${ic('pl','sm')}</span><span>${LE('land.video.watch')} · ${vidT(LV[0].dur)}</span></button>`:''}</div>
+    <div class="lp-hero-pic" role="img" aria-label="Экран «Отчеты для сдачи» на компьютере и на телефоне">${lshDesk(D,true)}${lshPhone(D)}</div></div><button type="button" class="lp-scroll" data-lp-go="who"><i aria-hidden="true"></i><span>${LE('land.scroll')}</span></button></section>`;
   const stats=`<section class="lp-stats" aria-label="Buhuchet.kg в цифрах"><div class="lp-wrap lp-stats-in"><div class="lp-stat rv"><b data-lp-count="${N.types}">${N.types}</b><span>${LE('land.stats.types')}</span></div><div class="lp-stat rv" style="--d:1"><b data-lp-count="${N.regimes}">${N.regimes}</b><span>${LE('land.stats.regimes')}</span></div><div class="lp-stat rv" style="--d:2"><span class="lp-si">${ic('calendar')}</span><strong>${LE('land.stats.cal')}</strong></div><div class="lp-stat rv" style="--d:3"><span class="lp-si">${ic('bell')}</span><strong>${LE('land.stats.remind')}</strong></div></div></section>`;
   // Блок с «Подробнее»: dd/ds — скрытые подробности (div и span), more — кнопка раскрытия
   const dd=h=>`<div class="lp-d"><div>${h}</div></div>`,ds=h=>`<span class="lp-d"><span>${h}</span></span>`;
@@ -67,7 +80,7 @@ function landDraw(){const el=$('#land');if(!el||!LAND.open)return;const D=landDe
   const EI=[['sun','s','sun'],['scales','w','scale'],['curve','c','']];
   const emb=sec('emb','lp-emb lp-live',LE('land.emb.title'),`<div class="lp-emb-in"><div class="lp-emb-fig">${landEmblem()}</div><div class="lp-emb-r"><ul class="lp-emb-l">${EI.map(([k,c,i],n)=>`<li class="rv" style="--d:${n}"><button type="button" data-lp-emb="${k}" aria-pressed="false"><span class="lp-emb-ic ${c}">${i?ic(i):lpSpiIc()}</span><span class="lp-emb-tx"><b>${LE(`land.emb.${n+1}.t`)}</b>${ds(LE(`land.emb.${n+1}.d`))}</span></button></li>`).join('')}</ul>${dd(`<p class="lp-motto"><span class="lp-motto-f">${LE('land.emb.motto')}</span><span>${LE('land.emb.motto.ru')}</span></p>`)}${more('emb')}</div></div>`,LE('land.emb.sub'));
   // 2. Кому подходит — карточки переворачиваются к посетителю
-  const who=sec('who','lp-who alt',LE('land.who.title'),`<div class="lp-grid3">${[['building',''],['user','g'],['chart','p']].map(([i,c],n)=>`<div class="lp-card rv" style="--d:${n}"><span class="lp-ico ${c}">${ic(i)}</span><h3>${LE(`land.who.${n+1}.t`)}</h3>${dd(`<p>${LE(`land.who.${n+1}.d`)}</p>`)}</div>`).join('')}</div>${more('who')}`);
+  const who=sec('who','lp-who alt',LE('land.who.title'),`<div class="lp-grid3">${[['building',''],['user','g'],['chart','p']].map(([i,c],n)=>`<div class="lp-card rv" style="--d:${n}"><span class="lp-ico ${c}">${ic(i)}</span><h3>${LE(`land.who.${n+1}.t`)}</h3><p>${LE(`land.who.${n+1}.d`)}</p></div>`).join('')}</div>`);
   // 3. Что меняется — карточка «Было» переворачивается в «Стало»; «Подробнее» — обе стороны рядом
   const chg=sec('change','lp-chg-s',LE('land.change.title'),`<div class="lp-flips">${[1,2,3,4].map(n=>`<button type="button" class="lp-fc rv" style="--d:${n-1}" data-lp-flip><span class="lp-fc-in"><span class="lp-fc-f lp-fw"><small>${ic('x','sm')}${LE('land.change.was')}</small><span class="lp-x">${LE(`land.change.${n}.a`)}</span></span><span class="lp-fc-f lp-fn"><small>${ic('check','sm')}${LE('land.change.now')}</small><span>${LE(`land.change.${n}.b`)}</span></span></span></button>`).join('')}</div><p class="lp-hint rv">${LE('land.change.tap')}</p>${more('change')}`);
   // 4. Возможности (решение заказчика 18.11.2026): у каждой функции живая карточка — значок со своей анимацией, примеры выскакивают по очереди, описание видно сразу.
@@ -83,36 +96,43 @@ function landDraw(){const el=$('#land');if(!el||!LAND.open)return;const D=landDe
   // 6. Видео о Buhuchet.kg — первое крупно, с обложкой и пульсирующей «▶», остальные карточками; описания — по «Подробнее»; нет видео — блока нет
   const vid=LV.length?sec('video','lp-vids',LE('land.video.title'),`<div class="lp-vgrid${LV.length>1?'':' one'}"><div class="lp-vmain rv"><button type="button" class="lp-vbig" data-lp-vid="${LV[0].id}" aria-label="${esc(LV[0].t)} · ${vidT(LV[0].dur)}">${vidCover(LV[0],{land:1,cls:'lp-vcv'})}</button><div class="lp-vtx">${LV[0].cover||LV[0].frame?`<b>${esc(LV[0].t)}</b>`:''}<span class="lp-vdur">${ic('clock','sm')}${vidT(LV[0].dur)}</span>${LV[0].desc?dd(`<p>${esc(LV[0].desc)}</p>`):''}</div></div>${LV.length>1?`<div class="lp-vlist">${LV.slice(1).map((v,i)=>`<button type="button" class="lp-vc rv" style="--d:${i+1}" data-lp-vid="${v.id}">${vidCover(v,{land:1,cls:'sm',nod:1})}<span class="lp-vct"><b>${esc(v.t)}</b><span class="lp-vdur">${ic('clock','sm')}${vidT(v.dur)}</span>${v.desc?ds(esc(v.desc)):''}</span></button>`).join('')}</div>`:''}</div>${LV.some(v=>v.desc)?more('video'):''}`):'';
   // 7. Как начать — линия шагов заполняется по прокрутке, номера загораются
-  const start=sec('start','lp-start alt',LE('land.start.title'),`<div class="lp-steps-w"><span class="lp-sline" aria-hidden="true"><i></i></span><ol class="lp-steps">${[1,2,3,4].map(n=>`<li class="rv" style="--d:${n-1}"><span class="lp-num" aria-hidden="true">${n}</span><h3>${LE(`land.start.${n}.t`)}</h3>${dd(`<p>${LE(`land.start.${n}.d`)}</p>`)}</li>`).join('')}</ol></div>${more('start')}`);
+  const start=sec('start','lp-start alt',LE('land.start.title'),`<div class="lp-steps-w"><span class="lp-sline" aria-hidden="true"><i></i></span><ol class="lp-steps">${[1,2,3,4].map(n=>`<li class="rv" style="--d:${n-1}"><span class="lp-num" aria-hidden="true">${n}</span><h3>${LE(`land.start.${n}.t`)}</h3><p>${LE(`land.start.${n}.d`)}</p></li>`).join('')}</ol></div>`);
   // 8. Безопасность — щит рисуется, замок защёлкивается, значки выходят на орбиту
   const SI=['shield','key','users','history','archive']; // пункт «Серверы в Европе (Франкфурт)…» убран (Кутман 02.11.2026)
   const secu=sec('security','lp-secu',LE('land.sec.title'),`<div class="lp-secu-in"><div class="lp-orbit rv" aria-hidden="true"><svg class="lp-shield" viewBox="0 0 120 140" focusable="false"><path class="sh-b" d="M60 8L106 25V64C106 96 87 119 60 131C33 119 14 96 14 64V25Z" pathLength="1"/><path class="sh-k" d="M49 68V58a11 11 0 0 1 22 0v10"/><rect class="sh-l" x="42" y="66" width="36" height="28" rx="5"/><circle class="sh-h" cx="60" cy="78" r="3.6"/><path class="sh-h" d="M58.4 80h3.2l1 7h-5.2Z"/></svg><span class="lp-orb-r">${SI.map((i,n)=>`<span class="lp-orb" style="--a:${n*72-90}deg;--d:${n}"><i>${ic(i)}</i></span>`).join('')}</span></div>
-    <div class="lp-secu-r"><p class="lp-secu-s rv">${LE('land.sec.short')}</p>${dd(`<ul class="lp-secl">${SI.map((i,n)=>`<li>${ic(i)}<span>${LE(`land.sec.${n+1}`)}</span></li>`).join('')}</ul>`)}${more('security')}</div></div>`);
-  // 9. Вопросы — выезжают попеременно слева и справа; видны первые три, «Подробнее» — остальные
-  const fq=n=>`<details class="rv" style="--d:${(n-1)%3}"><summary>${LE(`land.faq.${n}.q`)}</summary><p>${LE(`land.faq.${n}.a`)}</p></details>`;
-  const faq=sec('faq','lp-faqs alt',LE('land.faq.title'),`<div class="lp-faq">${[1,2,3].map(fq).join('')}</div>${dd(`<div class="lp-faq lp-faq2">${[4,5,6,7].map(fq).join('')}</div>`)}${more('faq')}`);
-  // 10. Оставить заявку — форма раскладывается, поля встают по одному; после отправки — печать; контакты под «Контакты»
+    <div class="lp-secu-r"><p class="lp-secu-s rv">${LE('land.sec.short')}</p><ul class="lp-secl">${SI.map((i,n)=>`<li>${ic(i)}<span>${LE(`land.sec.${n+1}`)}</span></li>`).join('')}</ul></div></div>`);
+  // Цена (доработки 22.12.2026, П5): сколько за клиента, скидка за срок, первый месяц и пример; числа — из landPrice
+  const price=sec('price','lp-price',LE('land.price.title'),`<div class="lp-pr"><div class="lp-pr-main rv"><div class="lp-pr-big"><b>${P.цена}</b><span>${LE('land.price.unit')}</span></div><ul class="lp-pr-l">${['pack','first','all'].map(k=>`<li>${ic('check','sm')}<span>${LE('land.price.'+k,P)}</span></li>`).join('')}</ul><button type="button" class="btn cta lp-lg" data-lp-lead>${LE('land.btn.lead')}</button></div>
+    <div class="lp-pr-r"><h3 class="rv">${LE('land.price.terms')}</h3><ul class="lp-pr-t">${P.kinds.map((k,i)=>`<li class="rv" style="--d:${i}"><span>${esc(k.name)}</span><b>${LE('land.price.per',{цена:k.cp})}</b><small>${k.disc?`−${k.disc} %`:LE('land.price.nodisc')}</small></li>`).join('')}</ul><p class="lp-pr-ex rv">${ic('info','sm')}<span>${LE('land.price.example',P)}</span></p></div></div>`);
+  // Отзыв фирмы, которая уже работает в программе (доработки 22.12.2026, П12): пока текст отзыва в «Локализации» пустой, блока на странице нет
+  const trust=LT('land.trust.quote').trim()?sec('trust','lp-trust',LE('land.trust.title'),`<figure class="lp-quote rv"><blockquote>${LE('land.trust.quote')}</blockquote>${LT('land.trust.who').trim()?`<figcaption>${LE('land.trust.who')}</figcaption>`:''}</figure>`):'';
+  // 9. Вопросы — выезжают попеременно слева и справа; видны первые четыре (цена, 1С, налоговая, установка), «Подробнее» — остальные
+  const fq=(n,i)=>`<details class="rv" style="--d:${i%3}"><summary>${LE(`land.faq.${n}.q`)}</summary><p>${LE(`land.faq.${n}.a`,P)}</p></details>`;
+  const faq=sec('faq','lp-faqs alt',LE('land.faq.title'),`<div class="lp-faq">${[1,8,9,2].map(fq).join('')}</div>${dd(`<div class="lp-faq lp-faq2">${[3,4,5,6,7].map(fq).join('')}</div>`)}${more('faq')}`);
+  // 10. Оставить заявку — форма раскладывается, поля встают по одному; после отправки — печать; контакты видны сразу (доработки 22.12.2026, П12)
   const cont=landContacts();
-  const lead=sec('lead','lp-leads',LE('land.lead.title'),`<div class="lp-lead-in"><div id="lp-fbox" class="lp-fold rv">${LAND.sent?landOkHtml():landFormHtml()}</div>${cont.length?`<div class="lp-cont rv" style="--d:2">${more('lead',LE('land.c.title'))}${dd(cont.join(''))}</div>`:''}</div>`,LE('land.lead.sub'));
+  const lead=sec('lead','lp-leads',LE(landDocsLead()?'land.docs.title':'land.lead.title'),`<div class="lp-lead-in"><div id="lp-fbox" class="lp-fold rv">${landBoxHtml()}</div>${cont.length?`<div class="lp-cont rv" style="--d:2"><h3>${LE('land.c.title')}</h3>${cont.join('')}</div>`:''}</div>`,LE(landDocsLead()?'land.docs.sub':'land.lead.sub'));
   const foot=`<footer class="lp-foot"><div class="lp-wrap lp-foot-in"><span><b>${LE('land.foot.name')}</b><br>${LE('land.foot.copy',{год:TODAY.slice(0,4)})}${LT('land.foot.ver')?` · <span class="lp-ver">${LE('land.foot.ver',{версия:PROTO_VER.split(' ')[0].replace(/^v/,'')})}</span>`:''}</span>${cont.length?`<span class="lp-foot-l">${cont.join('')}</span>`:''}<span class="lp-foot-l"><button type="button" class="linkbtn" data-lp-login>${LE('land.btn.login')}</button><button type="button" class="linkbtn" data-lp-consent>${LE('land.consent.title')}</button><button type="button" class="linkbtn" data-lp-privacy>${LE('land.privacy.link')}</button></span></div></footer>`;
   const fab=`<div class="lp-fab" id="lp-fab" hidden><button type="button" class="btn cta" data-lp-lead>${LE('land.btn.lead')}</button></div>`;
   // Линия Бернулли через всю страницу (рисуется по прокрутке, на конце — солнце) и весы в углу (качаются от прокрутки, кольцо — сколько прочитано; нажатие — наверх)
   const bal=`<button type="button" class="lp-bal" id="lp-bal" hidden aria-label="${LE('land.top')}" title="${LE('land.top')}"><svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><circle class="b0" cx="32" cy="32" r="29"/><circle class="b1" cx="32" cy="32" r="29" pathLength="1" transform="rotate(-90 32 32)"/><path class="bp" d="M32 19V47M25 48H39"/><g class="bb"><path class="bk" d="M16 22H48"/><g class="bl"><path d="M16 22L11 33M16 22L21 33"/><path class="bw" d="M9.5 33H22.5Q21 38 16 38Q11 38 9.5 33Z"/></g><g class="br"><path d="M48 22L43 33M48 22L53 33"/><path class="bw" d="M41.5 33H54.5Q53 38 48 38Q43 38 41.5 33Z"/></g></g><circle class="bc" cx="32" cy="22" r="2.6"/></svg></button>`;
-  el.innerHTML=bar+landBgSp()+`<div class="land-page" id="land-page">${LAND.test?`<div class="lp-test">${LE('land.test')}</div>`:''}${head}<main>${hero}${stats}${landAlt([emb,who,chg,feat,shot,vid,start,secu,faq,lead])}</main>${foot}${fab}</div>${bal}`;
+  el.innerHTML=bar+landBgSp()+`<div class="land-page" id="land-page">${LAND.test?`<div class="lp-test">${LE('land.test')}</div>`:''}${head}<main>${hero}${stats}${landAlt([who,chg,feat,shot,vid,price,start,secu,emb,trust,faq,lead])}</main>${foot}${fab}</div>${bal}`;
   landBind(el)}
+// Что в рамке заявки: второй шаг (документы), «Спасибо!» или короткая форма
+const landDocsLead=()=>LAND.docs?LEADS.find(x=>x.id===LAND.docs&&!x.org)||null:null;
+const landBoxHtml=()=>{const d=landDocsLead();return d?ldStepHtml(d):LAND.sent?landOkHtml():landFormHtml()};
+// Доработки 22.12.2026, П6: первый шаг — только имя, телефон, сколько клиентов и согласие; документы фирмы — вторым шагом (ldStepHtml, lead-docs.js), когда человек решил подключаться
 const landFormHtml=()=>{const opts=LT('land.f.size.opts').split('|').map(s=>s.trim()).filter(Boolean);
-  // Доработки 14.11.2026, блок 1: «ОсОО» или «ИП» первым полем, документы в PDF и данные из них (modules/lead-docs.js), дальше — прежние поля
-  return `<form class="lp-form" id="lp-form" novalidate autocomplete="on">${ldTopHtml()}${fld(`${LE('land.f.firm')} ${ldFirmMark()}`,inp('lf-firm','','autocomplete="organization" maxlength="160"'),{req:true,id:'lf-firm'})}${ldRegHtml()}
-    ${fld(LE('land.f.name'),inp('lf-name','','autocomplete="name" maxlength="120"'),{req:true,id:'lf-name'})}${fld(LE('land.f.phone'),phoneInput('lf-phone',null),{req:true,id:'lf-phone'})}${fld(LE('land.f.size'),sel('lf-size',[['',LT('land.f.size.ph')],...opts.map(o=>[o,o])],''),{req:true,id:'lf-size'})}
-    ${fld(LE('land.f.tg'),inp('lf-tg','',`autocomplete="off" maxlength="64" placeholder="${LE('land.f.tg.ph')}"`),{id:'lf-tg'})}<div></div>
-    ${fld(LE('land.f.note'),`<textarea class="inp" id="lf-note"></textarea>`,{id:'lf-note',full:true,hint:'До 1 000 знаков'})}
+  return `<form class="lp-form" id="lp-form" novalidate autocomplete="on">${fld(LE('land.f.name'),inp('lf-name','','autocomplete="name" maxlength="120"'),{req:true,id:'lf-name'})}${fld(LE('land.f.phone'),phoneInput('lf-phone',null),{req:true,id:'lf-phone'})}${fld(LE('land.f.size'),sel('lf-size',[['',LT('land.f.size.ph')],...opts.map(o=>[o,o])],''),{req:true,id:'lf-size',full:true})}
     <div class="lp-hp" aria-hidden="true"><label for="lf-site">Сайт</label><input id="lf-site" tabindex="-1" autocomplete="off"></div>
     <div class="fld lp-check-f" data-f="lf-ok"><label class="lp-check"><input type="checkbox" id="lf-ok"><span>${LE('land.f.consent.a')} <button type="button" class="linkbtn" data-lp-consent style="display:inline;padding:0">${LE('land.f.consent.b')}</button></span></label><div class="err" hidden></div></div>
-    <div class="note bad" id="lf-msg" role="alert" hidden></div><div class="note lp-tgline full">${ic('tg')}<span>${LE('land.f.tgline')}</span></div><div class="lp-send"><button type="submit" class="btn cta lp-lg" id="lf-send">${LE('land.f.send')}</button></div></form>`};
-const landOkHtml=()=>{const o=LAND.sentLead&&LEADS.find(x=>x.id===LAND.sentLead);return o&&leadHasDocs(o)?ldOkHtml(o):landOkHtml0()};
-const landOkHtml0=()=>`<div class="lp-ok" role="status"><svg class="lp-stamp" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><circle cx="32" cy="32" r="29"/><circle class="i" cx="32" cy="32" r="23"/><path class="k" d="M21 33l7 7 15-16"/></svg><span>${LE('land.ok',{телефон:LAND.sent})}</span></div>`;
+    <div class="note bad" id="lf-msg" role="alert" hidden></div><div class="lp-send"><button type="submit" class="btn cta lp-lg" id="lf-send">${LE('land.f.send')}</button></div></form>`};
+const LP_STAMP='<svg class="lp-stamp" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><circle cx="32" cy="32" r="29"/><circle class="i" cx="32" cy="32" r="23"/><path class="k" d="M21 33l7 7 15-16"/></svg>';
+// После отправки: «Спасибо!», «Подключить Telegram» и — для тех, кто уже решил, — «Приложить документы»; поле-ловушка заполнено — только «Спасибо!»
+const landOkHtml=()=>{const o=LAND.sentLead&&LEADS.find(x=>x.id===LAND.sentLead);if(o&&leadHasDocs(o))return ldOkHtml(o);
+  return `<div class="lp-ok lp-ok-tg" role="status">${LP_STAMP}<div class="lp-ok-b"><span>${LE('land.ok',{телефон:LAND.sent})}</span>${o?`<div class="lp-cta-row">${leadTgIs(o)?'':`<button type="button" class="btn cta" data-lp-tg="${esc(o.id)}">${ic('tg','sm')}${LE('land.btn.tg')}</button>`}<button type="button" class="btn" data-lp-docs="${esc(o.id)}">${ic('clip','sm')}${LE('land.btn.docs')}</button></div><span class="hint">${LE('land.ok.docs.later')}</span>`:''}</div></div>`};
 function landGo(id,focus){const t=$('#lp-'+id);if(!t)return;if(LAND.menu){LAND.menu=false;landMenuSync()}t.scrollIntoView({behavior:landRM()?'auto':'smooth',block:'start'});
-  if(focus){const f=$('#lf-form [data-lf-form]')||$('#lf-name');if(f)setTimeout(()=>f.focus({preventScroll:true}),landRM()?0:450)}}
+  if(focus){const f=$('#lf-name')||$('#lf-form [data-lf-form]');if(f)setTimeout(()=>f.focus({preventScroll:true}),landRM()?0:450)}}
 function landMenuSync(){const el=$('#land');if(!el)return;const m=$('#lp-menu',el),b=$('[data-lp-menu]',el);if(m)m.hidden=!LAND.menu;if(b){b.setAttribute('aria-expanded',LAND.menu);b.innerHTML=ic(LAND.menu?'x':'menu')}}
 // Блоки через один на светлом фоне («alt»): когда блока «Видео» нет, чередование не сбивается
 const landAlt=a=>a.filter(Boolean).map((h,i)=>h.replace(/^<section class="([^"]*)"/,(m,c)=>`<section class="${c.split(' ').filter(x=>x!=='alt').concat(i%2?['alt']:[]).join(' ')}"`)).join('');
@@ -126,10 +146,11 @@ function landBind(el){const page=$('#land-page',el);
   $('#lp-test',el).onchange=e=>{LAND.test=e.target.checked;const top=page.scrollTop;landDraw();$('#land-page').scrollTop=top};
   $('#lp-net',el).onchange=e=>{LAND.netErr=e.target.checked};
   $('#lp-intro-r',el).onclick=()=>{$('#land-page',el).scrollTop=0;buIntro(true);landDraw()};
-  page.onclick=e=>{const b=e.target.closest('[data-lp-go],[data-lp-lead],[data-lp-login],[data-lp-top],[data-lp-menu],[data-lp-consent],[data-lp-shot],[data-lp-demo],[data-lp-theme],[data-lp-more],[data-lp-flip],[data-lp-emb],[data-lp-vid],[data-lp-privacy]');if(!b)return;const d=b.dataset;
+  page.onclick=e=>{const b=e.target.closest('[data-lp-go],[data-lp-lead],[data-lp-login],[data-lp-top],[data-lp-menu],[data-lp-consent],[data-lp-shot],[data-lp-demo],[data-lp-theme],[data-lp-more],[data-lp-flip],[data-lp-emb],[data-lp-vid],[data-lp-privacy],[data-lp-docs]');if(!b)return;const d=b.dataset;
+    if(d.lpDocs!=null)return landDocsStep(d.lpDocs);
     if(d.lpPrivacy!=null)return landPrivacy();
     if(d.lpVid)return vidOpen(d.lpVid,{guest:true});
-    if(d.lpMore){const k=d.lpMore,s=$('#lp-'+k,el),o=!LAND.more[k];LAND.more[k]=o;s.classList.toggle('open',o);b.setAttribute('aria-expanded',o);b.firstElementChild.textContent=o?LT('land.less'):(k==='lead'?LT('land.c.title'):LT('land.more'));return}
+    if(d.lpMore){const k=d.lpMore,s=$('#lp-'+k,el),o=!LAND.more[k];LAND.more[k]=o;s.classList.toggle('open',o);b.setAttribute('aria-expanded',o);b.firstElementChild.textContent=o?LT('land.less'):LT('land.more');return}
     if(d.lpFlip!=null)return b.classList.toggle('now');
     if(d.lpEmb)return landEmbPick(el,d.lpEmb);if(d.lpDemo!=null)return demoOpen();if(d.lpTheme!=null)return landThemeToggle(b);
     if(d.lpGo)return landGo(d.lpGo);if(d.lpLead!=null)return landGo('lead',!LAND.sent);if(d.lpLogin!=null)return landLogin();if(d.lpConsent!=null){e.preventDefault();return landConsent()}
@@ -143,14 +164,14 @@ function landBind(el){const page=$('#land-page',el);
   if(LAND.io)LAND.io.disconnect();LAND.vis={'lp-hero':true,'lp-lead':false};const fab=$('#lp-fab',el);
   if('IntersectionObserver' in window){LAND.io=new IntersectionObserver(en=>{en.forEach(x=>LAND.vis[x.target.id]=x.isIntersecting);fab.hidden=LAND.vis['lp-hero']||LAND.vis['lp-lead'];const bl=$('#lp-bal',el);if(bl)bl.hidden=!!LAND.vis['lp-hero']},{root:page,threshold:0});['lp-hero','lp-lead'].forEach(id=>LAND.io.observe($('#'+id,el)))}
   landFormBind(el);landFx(el)}
-function landFormBind(el){const f=$('#lp-form',el);if(!f)return;bindPhone(f,'lf-phone');ldReset();ldBind(f);
-  const clr=id=>()=>setErr(f,id,'');['lf-name','lf-firm','lf-phone','lf-tg','lf-note'].forEach(id=>{const i=$('#'+id,f);if(i)i.addEventListener('input',clr(id))});$('#lf-size',f).onchange=clr('lf-size');$('#lf-ok',f).onchange=clr('lf-ok');
+// Второй шаг заявки: документы фирмы. Открывается кнопкой после отправки и по ссылке, которую администратор платформы отправил заявителю
+function landDocsStep(id){const o=LEADS.find(x=>x.id===id);if(!o)return;LAND.docs=o.org||leadHasDocs(o)?null:id;if(!LAND.docs){LAND.sentLead=id;LAND.sent=fmtPhone(o.phone)}landDraw();landGo('lead',!!LAND.docs)}
+function landFormBind(el){const f=$('#lp-form',el);if(!f)return ldStepBind(el);bindPhone(f,'lf-phone');
+  const clr=id=>()=>setErr(f,id,'');['lf-name','lf-phone'].forEach(id=>{const i=$('#'+id,f);if(i)i.addEventListener('input',clr(id))});$('#lf-size',f).onchange=clr('lf-size');$('#lf-ok',f).onchange=clr('lf-ok');
   f.onsubmit=e=>{e.preventDefault();const btn=$('#lf-send',f);if(btn.disabled)return;const msg=$('#lf-msg',f);msg.hidden=true;
-    const v={name:val(f,'lf-name'),firm:val(f,'lf-firm'),size:val(f,'lf-size'),tg:val(f,'lf-tg'),note:$('#lf-note',f).value.trim()};const p=readPhone(f,'lf-phone');
-    const dv=ldCheck(f);Object.assign(v,dv.v);
-    const ok=[dv.ok,setErr(f,'lf-name',v.name?'':LT('land.e.name')),setErr(f,'lf-firm',v.firm?'':LT('land.e.firm')),setErr(f,'lf-phone',p.ok?'':LT('land.e.phone',{цифр:p.need})),setErr(f,'lf-size',v.size?'':LT('land.e.size')),setErr(f,'lf-note',v.note.length>1000?LT('land.e.note'):''),setErr(f,'lf-ok',$('#lf-ok',f).checked?'':LT('land.e.consent'))];
-    if(!ok.every(Boolean)){const b=f.querySelector('.fld.bad input,.fld.bad select,.fld.bad textarea,.fld.bad button');if(b)b.focus();return}
-    if(LD.busy){msg.hidden=false;msg.innerHTML=ic('hourglass','sm')+`<span>${LE('land.e.busy')}</span>`;return}
+    const v={name:val(f,'lf-name'),size:val(f,'lf-size')};const p=readPhone(f,'lf-phone');
+    const ok=[setErr(f,'lf-name',v.name?'':LT('land.e.name')),setErr(f,'lf-phone',p.ok?'':LT('land.e.phone',{цифр:p.need})),setErr(f,'lf-size',v.size?'':LT('land.e.size')),setErr(f,'lf-ok',$('#lf-ok',f).checked?'':LT('land.e.consent'))];
+    if(!ok.every(Boolean)){const b=f.querySelector('.fld.bad input,.fld.bad select,.fld.bad button');if(b)b.focus();return}
     v.phone=p.ph;const trap=!!$('#lf-site',f).value;
     btn.disabled=true;btn.textContent=LT('land.f.sending');
     // Отправка заявки — единственный запрос лендинга к серверу; в прототипе — пауза и запись в TemDB
@@ -160,12 +181,12 @@ function landFormBind(el){const f=$('#lp-form',el);if(!f)return;bindPhone(f,'lf-
       const o=trap?null:leadAdd(v);LAND.sent=fmtPhone(v.phone);LAND.sentLead=o?(o.dup?o.lead:o).id:null;$('#lp-fbox').innerHTML=landOkHtml();
       // После отправки экран «Заявка отправлена» с подключением Telegram — на виду, а не выше экрана
       const lb=$('#lp-lead');if(lb)lb.scrollIntoView({block:'start',behavior:'auto'});if(o)leadTgPreview(o.dup?o.lead:o,!!o.dup)},700)}}
-// Новая заявка: повтор с тем же телефоном в течение суток новой не создаётся — комментарий дописывается к первой заявке
+// Новая заявка: повтор с тем же телефоном в течение суток новой не создаётся — отметка в истории первой заявки
 function leadAdd(v){const day=Date.now()-24*36e5,at=nowStamp();const dup=LEADS.find(x=>x.phone&&x.phone.digits===v.phone.digits&&stAt(x.at)>=day);
-  if(dup){if(v.note)dup.note=(dup.note?dup.note+'\n':'')+v.note;const docs=!leadHasDocs(dup)&&!dup.org&&v.form;if(docs)Object.assign(dup,{form:v.form,docs:v.docs,inn:v.inn,okpo:v.okpo,addr:v.addr,head:v.head,firm:v.firm});
-    leadLog(dup,'Повторная заявка с того же телефона'+[v.note?'комментарий дописан':'',docs?'приложены документы':''].filter(Boolean).map((t,i)=>(i?', ':': ')+t).join(''),'guest');leadNotify();dbSoon();return {dup:true,lead:dup}}
+  if(dup){if(v.size&&v.size!==dup.size)dup.size=v.size;leadLog(dup,'Повторная заявка с того же телефона','guest');leadNotify();dbSoon();return {dup:true,lead:dup}}
   const id='L'+(Math.max(0,...LEADS.map(x=>+String(x.id).slice(1)||0))+1);
-  const o={id,at,name:v.name,firm:v.firm,phone:v.phone,size:v.size,tg:v.tg,note:v.note,form:v.form,docs:v.docs,inn:v.inn,okpo:v.okpo,addr:v.addr,head:v.head,status:'Новая',org:null,adminNote:'',hist:[{at,who:'guest',what:'Заявка с сайта'+(LAND.test?' (тестовый стенд)':'')}],_cb:'guest',_ca:at,_ub:'guest',_ua:at};
+  // Название фирмы, форма, ИНН и документы появляются вторым шагом (leadDocsAdd, lead-docs.js)
+  const o={id,at,name:v.name,firm:'',phone:v.phone,size:v.size,tg:'',note:'',status:'Новая',org:null,adminNote:'',hist:[{at,who:'guest',what:'Заявка с сайта'+(LAND.test?' (тестовый стенд)':'')}],_cb:'guest',_ca:at,_ub:'guest',_ua:at};
   LEADS.unshift(o);leadNotify();dbSoon();return o}
 // Сообщение администраторам платформы в Telegram в прототипе показывается окном предпросмотра: чат бота с кнопками «Взять в работу», «Отклонить», «Открыть в Админке» (поток Т, задача Т6 — admin/tg-leads.js)
 function leadTgPreview(o,rep){leadTgDlg(o,rep)}
