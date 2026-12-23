@@ -134,7 +134,9 @@ function landFxSpiral(C){const sp=$('#lx-sp',C.main),cap=$('#lx-cap',C.main),NS=
   for(let i=0,a=0;i<N;i++){const q=22+a*11.6,d={x:300+q*Math.cos(-a-.5),y:300+q*Math.sin(-a-.5),R:5.5+q*.043,k:i===LATE?0:i<LATE?1:i<68?2:3,t:what[i%4]+', ОсОО '+who[(i*3+(i>>2))%4]};a+=(d.R*2+6)/Math.max(q,26);
     const c=circle();pos(c,d,d.R);c.setAttribute('fill',['var(--b-red)','var(--green)','var(--b-yellow)','var(--border-strong)'][d.k]);c.style.setProperty('--i',i);sp.append(c);D.push(d)}
   const ring=circle('lx-ring'),rp=circle('lx-rpl');sp.append(ring,rp);let cur=-1,on=false,tm=0,last=0;
-  const pick=i=>{if(i===cur)return;cur=i;const d=D[i];Object.assign(ring.style,{cx:d.x+'px',cy:d.y+'px',r:d.R+6+'px'});pos(ring,d,d.R+6);cap.innerHTML=`<span class="lx-pill ${['lx-r','lx-g','lx-y',''][d.k]}">${esc(names[d.k]||'')}</span><span>${esc(d.t)}</span>`;sp.setAttribute('aria-valuenow',i+1);sp.setAttribute('aria-valuetext',`${names[d.k]||''}: ${d.t}`)};
+  // Место под самую длинную надпись занято сразу (невидимые копии): смена точки не двигает соседний текст и блоки ниже
+  cap.innerHTML=`<span class="lx-cp1"></span><span class="lx-cp2">${[...new Set(D.map(d=>d.t))].map(t=>`<i aria-hidden="true">${esc(t)}</i>`).join('')}<span></span></span>`;const pill=cap.firstChild,txt=cap.lastChild.lastChild;
+  const pick=i=>{if(i===cur)return;cur=i;const d=D[i];Object.assign(ring.style,{cx:d.x+'px',cy:d.y+'px',r:d.R+6+'px'});pos(ring,d,d.R+6);pill.innerHTML=`<span class="lx-pill ${['lx-r','lx-g','lx-y',''][d.k]}">${esc(names[d.k]||'')}</span>`;txt.innerHTML=`<span>${esc(d.t)}</span>`;sp.setAttribute('aria-valuenow',i+1);sp.setAttribute('aria-valuetext',`${names[d.k]||''}: ${d.t}`)};
   const hop=i=>{pick(i);pos(rp,D[i],D[i].R+4);rp.classList.remove('lx-go');void rp.getBoundingClientRect();rp.classList.add('lx-go')},next=ms=>{clearTimeout(tm);if(on&&C.anim)tm=C.after(ms,step)};
   const by=[0,1,2,3].map(k=>D.map((d,i)=>i).filter(i=>D[i].k===k));
   function step(){let g,i;do g=[1,1,1,0,2,2,3,3][Math.random()*8|0];while(g===last&&g!==1);last=g;do i=by[g][Math.random()*by[g].length|0];while(i===cur&&by[g].length>1);hop(i);next(1900)}

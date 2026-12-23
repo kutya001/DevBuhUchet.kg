@@ -3826,13 +3826,16 @@ body.demo-on .app{height:calc(100% - var(--demo-h,46px));margin-top:var(--demo-h
 .lx #lx-sp{display:block;width:100%;height:auto;overflow:visible;cursor:pointer;touch-action:pan-y;border-radius:20px}
 .lx #lx-sp circle{transform-box:fill-box;transform-origin:center}
 .lx .lx-ring{fill:none;stroke:var(--text);stroke-width:2.5;transition:cx .45s var(--ease-out),cy .45s var(--ease-out),r .3s}
-.lx .lx-cap{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 12px;margin:22px auto 0;padding:12px 16px;width:min(100%,430px);min-height:62px;font-weight:600;text-align:center}
-.lx .lx-cap span{animation:lx-cp .3s var(--ease-out)}
+.lx .lx-cap{display:grid;justify-items:center;gap:6px;margin:22px auto 0;padding:12px 16px;width:min(100%,430px);font-weight:600;text-align:center}
+.lx .lx-cp1{display:block;min-height:26px}
+.lx .lx-cp2{display:grid;align-items:center}
+.lx .lx-cp2>*{grid-area:1/1;font-style:normal}
+.lx .lx-cp2>i{visibility:hidden}
+.lx :is(.lx-cp1,.lx-cp2>span)>span{animation:lx-cp .3s var(--ease-out)}
 @keyframes lx-cp{from{opacity:0;transform:translateY(6px)}}
 @media (max-width:820px){
 .lx .lx-spi{grid-template-columns:minmax(0,1fr);gap:24px}
 .lx .lx-pic{max-width:370px}
-.lx .lx-cap{min-height:90px;align-content:center}
 }
 .lx .lx-rgw{display:grid;grid-template-rows:0fr;transition:grid-template-rows .55s var(--ease-move)}
 .lx .lx-rgw.lx-op{grid-template-rows:1fr}
@@ -15522,7 +15525,9 @@ function landFxSpiral(C){const sp=$('#lx-sp',C.main),cap=$('#lx-cap',C.main),NS=
   for(let i=0,a=0;i<N;i++){const q=22+a*11.6,d={x:300+q*Math.cos(-a-.5),y:300+q*Math.sin(-a-.5),R:5.5+q*.043,k:i===LATE?0:i<LATE?1:i<68?2:3,t:what[i%4]+', ОсОО '+who[(i*3+(i>>2))%4]};a+=(d.R*2+6)/Math.max(q,26);
     const c=circle();pos(c,d,d.R);c.setAttribute('fill',['var(--b-red)','var(--green)','var(--b-yellow)','var(--border-strong)'][d.k]);c.style.setProperty('--i',i);sp.append(c);D.push(d)}
   const ring=circle('lx-ring'),rp=circle('lx-rpl');sp.append(ring,rp);let cur=-1,on=false,tm=0,last=0;
-  const pick=i=>{if(i===cur)return;cur=i;const d=D[i];Object.assign(ring.style,{cx:d.x+'px',cy:d.y+'px',r:d.R+6+'px'});pos(ring,d,d.R+6);cap.innerHTML=`<span class="lx-pill ${['lx-r','lx-g','lx-y',''][d.k]}">${esc(names[d.k]||'')}</span><span>${esc(d.t)}</span>`;sp.setAttribute('aria-valuenow',i+1);sp.setAttribute('aria-valuetext',`${names[d.k]||''}: ${d.t}`)};
+  // Место под самую длинную надпись занято сразу (невидимые копии): смена точки не двигает соседний текст и блоки ниже
+  cap.innerHTML=`<span class="lx-cp1"></span><span class="lx-cp2">${[...new Set(D.map(d=>d.t))].map(t=>`<i aria-hidden="true">${esc(t)}</i>`).join('')}<span></span></span>`;const pill=cap.firstChild,txt=cap.lastChild.lastChild;
+  const pick=i=>{if(i===cur)return;cur=i;const d=D[i];Object.assign(ring.style,{cx:d.x+'px',cy:d.y+'px',r:d.R+6+'px'});pos(ring,d,d.R+6);pill.innerHTML=`<span class="lx-pill ${['lx-r','lx-g','lx-y',''][d.k]}">${esc(names[d.k]||'')}</span>`;txt.innerHTML=`<span>${esc(d.t)}</span>`;sp.setAttribute('aria-valuenow',i+1);sp.setAttribute('aria-valuetext',`${names[d.k]||''}: ${d.t}`)};
   const hop=i=>{pick(i);pos(rp,D[i],D[i].R+4);rp.classList.remove('lx-go');void rp.getBoundingClientRect();rp.classList.add('lx-go')},next=ms=>{clearTimeout(tm);if(on&&C.anim)tm=C.after(ms,step)};
   const by=[0,1,2,3].map(k=>D.map((d,i)=>i).filter(i=>D[i].k===k));
   function step(){let g,i;do g=[1,1,1,0,2,2,3,3][Math.random()*8|0];while(g===last&&g!==1);last=g;do i=by[g][Math.random()*by[g].length|0];while(i===cur&&by[g].length>1);hop(i);next(1900)}
