@@ -706,7 +706,7 @@ const t=(e.indicators||[]).find(x=>x.name==='ФОТ');
     upd(R.taxes,r.taxes,'code',['НАЛ-02','НАЛ-03','НАЛ-14','ПЛТ-01','ПЛТ-04']);upd(R.enRates,r.enRates,'code',['ЕНС-12']);
     upd(dict(R,'benefits'),dict(r,'benefits'),'code',['ЛЬГ-04','ЛЬГ-31']);upd(dict(R,'forms'),dict(r,'forms'),'code',['ФС-02']);upd(dict(R,'organs'),dict(r,'organs'),'code',['ОРГ-11']);
     db.meta.dueFix='срочные налоговые правки 20.12.2026: календарь и сроки видов'}
-  // Производственный календарь (23.12.2026, v216): сверка с приказами Минтруда на 2026 и 2027 годы — переноса 09.03.2026 и рабочей субботы 14.03.2026 в приказе нет;
+  // Производственный календарь (23.12.2026, v215): сверка с приказами Минтруда на 2026 и 2027 годы — переноса 09.03.2026 и рабочей субботы 14.03.2026 в приказе нет;
   // статьи «Справочники» и «Справочники платформы» обновляем, если администратор их не менял
   if(!db.meta.cal2312){db.meta.cal2312=1;const R=db.ref,H=R.holidays,W=R.workingSaturdays;if(H){if(H['2026-03-09']==='Перенос: 8 марта')delete H['2026-03-09'];if(/^День голосования/.test(H['2027-01-27']||''))H['2027-01-27']=(r.holidays||{})['2027-01-27']||H['2027-01-27']}
     if(Array.isArray(W)&&W.includes('2026-03-14'))W.splice(W.indexOf('2026-03-14'),1);
@@ -714,6 +714,13 @@ const t=(e.indicators||[]).find(x=>x.name==='ФОТ');
     [['reportTypes','id','imp','2026-10-25 10:31'],['taxes','code','НАЛ-07','2026-10-18 09:54']].forEach(([k,f,v,ua])=>{const n=(r[k]||[]).find(x=>x[f]===v),i=(R[k]||[]).findIndex(x=>x[f]===v);if(n&&i>=0&&R[k][i]._ua===ua)R[k][i]=structuredClone(n)});
     ['a16','a19_3'].forEach(id=>{const n=(r.kbArticles||[]).find(x=>x.id===id),i=(R.kbArticles||[]).findIndex(x=>x.id===id);if(n&&i>=0&&(!R.kbArticles[i]._ub||R.kbArticles[i]._ub==='admin'))R.kbArticles[i]=structuredClone(n)});
     if(!db.meta.dueFix)db.meta.dueFix='производственный календарь 2026 и 2027 годов по приказам Минтруда'}
+  // Решение заказчика 23.12.2026: всё после v214 — одна версия 215. В сохранённых копиях новости v216–v218 сводим в v215; прочитанное и строки колокольчика по ним убираем,
+  // чтобы сводная новость и будущая v216 показались как новые. Новость, созданную администратором самим, не трогаем
+  if(!db.meta.one215){db.meta.one215=1;const N=db.ref.news,ids=['v215','v216','v217','v218'];if(Array.isArray(N)&&N.length){
+    const i=N.findIndex(n=>n.id==='v215'),keep=N.filter(n=>!ids.includes(n.id)||n._cb!=='admin'),nw=(r.news||[]).filter(n=>['v215','v216'].includes(n.id)&&!keep.some(k=>k.id===n.id)).map(x=>structuredClone(x));
+    N.length=0;N.push(...keep);N.splice(i<0?N.length:Math.min(i,N.length),0,...nw);
+    Object.keys(db.newsRead||{}).forEach(u=>{if(Array.isArray(db.newsRead[u]))db.newsRead[u]=db.newsRead[u].filter(x=>!ids.includes(x))});
+    ['bell'].forEach(k=>{if(Array.isArray(db[k]))db[k]=db[k].filter(x=>!(x&&x.ev==='news'&&x.open&&ids.includes(x.open.id)))})}}
   if(db.organization&&db.organization.payFirst==null)db.organization.payFirst=true;
   // Доработки 05.12.2026, П3 (ТЗ ed309): «Статус «В работе» у отчётов» включён, если такие отчёты уже есть; «Частичная оплата налога» — выключена
   if(db.organization&&db.organization.workSt==null)db.organization.workSt=(db.reports||[]).some(x=>x.status==='В работе'&&!x.superseded);

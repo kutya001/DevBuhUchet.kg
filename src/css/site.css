@@ -81,7 +81,7 @@
 .st-gr{padding:28px 24px}.st-g12{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:18px;align-items:stretch}
 .st-cell{padding:28px;border-radius:calc(var(--sr) + 4px);background:var(--sbg);border:1px solid var(--sbd);min-width:0;container-type:inline-size}
 .st-bg-soft>.st-g12>.st-cell:not([class*="st-bg-"]){background:var(--sbg)}.st-gr:not(.st-bg-soft)>.st-g12>.st-cell:not([class*="st-bg-"]){background:var(--scard)}
-/* Цветной блок в ряду сохраняет свой фон (v216) */
+/* Цветной блок в ряду сохраняет свой фон (v215) */
 .st-cell.st-bg-plain{background:var(--sbg)}.st-cell.st-bg-soft{background:var(--scard)}.st-cell.st-bg-accent{background:var(--sa)}.st-cell.st-bg-grad{background:linear-gradient(135deg,var(--sa),color-mix(in srgb,var(--sa) 45%,#1e1b4b))}.st-cell.st-bg-dark{background:#0f172a}
 .st-cell.st-z{border-color:transparent}.st-cell .st-h2{font-size:22px}
 .st-b{min-height:var(--mh,auto)}.st-hh{display:flex;flex-direction:column;justify-content:center}.st-hh>.st-in{width:100%}
