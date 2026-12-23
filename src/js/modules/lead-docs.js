@@ -13,6 +13,8 @@
 // Доработки 22.12.2026, П6 (меняет решение от 14.11.2026): заявка на лендинге — только имя, телефон и число клиентов. Форма организации и документы — второй шаг,
 // когда человек решил подключаться: кнопка «Приложить документы» после отправки или ссылка, которую администратор платформы отправил из заявки («Запросить документы»).
 // Правила самих документов, разбор, «Одобрить» и сроки хранения прежние.
+// С 23.12.2026 короткая заявка и второй шаг открываются окном поверх лендинга (landLeadOpen, landing.js), а под ними есть «Зарегистрироваться» — всё сразу одной формой (landRegHtml):
+// в ней те же поля документов, поэтому на странице открыта либо она, либо второй шаг.
 const LEAD_FORMS={osoo:'ОсОО',ip:'ИП'};
 const LEAD_DOCS={ip:['gns'],osoo:['vyp','mj']};
 const LEAD_DOC_MAX=20*1048576,LEAD_PHOTO_MAX=5,LEAD_KEEP=30,LEAD_KEEP_REJ=7,LEAD_SRC='Заявка на подключение',LEAD_ADM_HINT='Изменить может администратор платформы';
@@ -73,16 +75,16 @@ async function ldParse(f){const run=++LD.run,ks=Object.keys(LD.files);if(!ks.len
 const ldStepHtml=o=>`<form class="lp-form" id="lp-docs" data-lead="${esc(o.id)}" novalidate autocomplete="off"><div class="note full">${ic('user')}<span>${LE('land.docs.for',{имя:o.name,телефон:fmtPhone(o.phone)})}</span></div>${ldTopHtml()}${fld(`${LE('land.f.firm')} ${ldFirmMark()}`,inp('lf-firm','','autocomplete="organization" maxlength="160"'),{req:true,id:'lf-firm'})}${ldRegHtml()}
     <div class="note bad" id="lf-msg" role="alert" hidden></div><div class="note lp-tgline full">${ic('tg')}<span>${LE('land.f.tgline')}</span></div><div class="lp-send"><button type="submit" class="btn cta lp-lg" id="lf-send">${LE('land.docs.send')}</button><button type="button" class="btn lp-lg" id="lf-later">${LE('land.docs.later')}</button></div></form>`;
 function ldStepBind(el){const f=$('#lp-docs',el);if(!f)return;const o=LEADS.find(x=>x.id===f.dataset.lead);if(!o)return;ldReset();ldBind(f);
-  $('#lf-later',f).onclick=()=>{LAND.docs=null;LAND.sentLead=o.id;LAND.sent=fmtPhone(o.phone);landDraw();landGo('lead')};
+  $('#lf-later',f).onclick=()=>{LAND.docs=null;LAND.sentLead=o.id;LAND.sent=fmtPhone(o.phone);landLeadOpen()};
   f.onsubmit=e=>{e.preventDefault();const btn=$('#lf-send',f);if(btn.disabled)return;const msg=$('#lf-msg',f);msg.hidden=true;const firm=val(f,'lf-firm'),dv=ldCheck(f),ok=[dv.ok,setErr(f,'lf-firm',firm?'':LT('land.e.firm'))];
     if(!ok.every(Boolean)){const b=f.querySelector('.fld.bad input,.fld.bad button');if(b)b.focus();return}
     if(LD.busy){msg.hidden=false;msg.innerHTML=ic('hourglass','sm')+`<span>${LE('land.e.busy')}</span>`;return}
     btn.disabled=true;btn.textContent=LT('land.f.sending');
-    setTimeout(()=>{if(!LAND.open)return;
+    setTimeout(()=>{if(!LAND.open||!f.isConnected)return;
       if(LAND.netErr){btn.disabled=false;btn.textContent=LT('land.docs.send');msg.hidden=false;msg.innerHTML=ic('alert','sm')+`<span>${LE('land.e.net')}</span>`;return}
       // Пока форма была открыта, заявку могли удалить или по ней уже создали организацию
-      if(!leadDocsAdd(o,Object.assign(dv.v,{firm}))){LAND.docs=null;LAND.sent=null;landDraw();landGo('lead');toast('Заявка больше не ждёт документов','alert');return}
-      LAND.docs=null;LAND.sentLead=o.id;LAND.sent=fmtPhone(o.phone);landDraw();landGo('lead')},700)}}
+      if(!leadDocsAdd(o,Object.assign(dv.v,{firm}))){LAND.docs=null;LAND.sent=null;landLeadOpen();toast('Заявка больше не ждёт документов','alert');return}
+      LAND.docs=null;LAND.sentLead=o.id;LAND.sent=fmtPhone(o.phone);landLeadOpen()},700)}}
 // Документы приложены: данные — в ту же заявку, в истории — запись, администраторам платформы — сообщение
 function leadDocsAdd(o,v){if(!LEADS.includes(o)||o.org||leadHasDocs(o)||o.status==='Отказ')return false;
   Object.assign(o,{firm:v.firm,form:v.form,docs:v.docs,inn:v.inn,okpo:v.okpo,addr:v.addr,head:v.head,docsAt:nowStamp()});delete o.docsTok;leadLog(o,`Приложены документы: ${v.docs.length}`,'guest');leadNotify();dbSoon();return true}
@@ -116,7 +118,7 @@ function ldOkHtml(o){const lk=typeof leadTgLink==='function'?leadTgLink(o):undef
 const ldTill2=ms=>{const d=new Date(+ms+6*36e5).toISOString();return `${fmtD(d.slice(0,10))} ${d.slice(11,16)}`};
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-lp-tg]');if(!b)return;e.preventDefault();const o=LEADS.find(x=>x.id===b.dataset.lpTg);if(!o)return;
   // Уже подключил (в окне переписки нажал «Старт») — экран обновляется вместо нового окна
-  const box=$('#lp-fbox');if(leadTgIs(o)){if(box&&LAND.sentLead===o.id)box.innerHTML=ldOkHtml(o);return}
+  const box=b.closest('#lp-fbox,#lx-rgb');if(leadTgIs(o)){if(box&&LAND.sentLead===o.id)box.innerHTML=ldOkHtml(o);return}
   if(typeof leadTgOpen==='function')return leadTgOpen(o);
   toast('Прототип: подключение Telegram заявителя появится с версией потока Т','tg')});
 
