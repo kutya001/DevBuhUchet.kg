@@ -9,11 +9,12 @@
   - ссылка новости на модуль, статью или видео, которых нет, — продукт не сохраняет такую новость
     (400 news_link, v116);
   - записей больше, чем продукт принимает одной формой (шаблонов — MESSAGE_TEMPLATES_FORM_MAX);
-  - номер версии в <title>, PROTO_VER и новостях не сходится.
+  - номер версии в <title>, PROTO_VER и новостях не сходится;
+  - обучение отстало от экрана: «Показать как» пустой на ПК или телефоне, у вкладки нет подсказки (check_shows.js).
 
 Запуск из корня репозитория: python3 check.py — код 0, если всё в порядке, иначе 1 и список ошибок.
-Нужен только Python 3, без пакетов."""
-import json, os, re, sys
+Нужны Python 3 без пакетов и Node.js с Playwright (Chromium) для check_shows.js; проверка обучения идёт около минуты."""
+import json, os, re, subprocess, sys
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 # Пределы продукта kutya001/Buhuchet.kg: поменялись там — поменять здесь.
@@ -128,8 +129,21 @@ def check():
     return errors, warnings
 
 
+def check_shows():
+    """Уроки и подсказки в собранном прототипе: запускает check_shows.js, каждая его строка — ошибка."""
+    try:
+        r = subprocess.run(['node', os.path.join(ROOT, 'check_shows.js')], capture_output=True, text=True, timeout=600)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return [f'Проверка обучения не запустилась: {e}']
+    lines = [x for x in r.stdout.splitlines() if x.strip()]
+    if r.returncode and not lines:
+        lines = ['Проверка обучения не запустилась: ' + next((x for x in r.stderr.splitlines() if 'Error' in x), 'нет ответа')]
+    return lines
+
+
 if __name__ == '__main__':
     errors, warnings = check()
+    errors += check_shows()
     for w in warnings:
         print('Предупреждение:', w)
     for e in errors:
