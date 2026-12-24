@@ -727,8 +727,15 @@ const t=(e.indicators||[]).find(x=>x.name==='ФОТ');
     ['a17','a21','a_kbadm','a_kb'].forEach(id=>{const n=(r.kbArticles||[]).find(x=>x.id===id),i=(R.kbArticles||[]).findIndex(x=>x.id===id);if(n&&i>=0&&!mine(R.kbArticles[i])&&R.kbArticles[i]._ua===n._ua)R.kbArticles[i]=structuredClone(n)});
     const p=(R.kbSteps||[]).find(x=>x.id==='policy'),pn=(r.kbSteps||[]).find(x=>x.id==='policy');if(p&&pn&&/^Ответьте на 8 вопросов/.test(p.w||''))p.w=pn.w;
     const h=(R.kbShows||[]).find(x=>x.id==='sh-policy'),hn=(r.kbShows||[]).find(x=>x.id==='sh-policy');if(h&&hn&&h.items&&h.items[0]&&/^8 вопросов/.test(h.items[0].x||''))h.items[0].x=hn.items[0].x}
-  // Версия 217, 24.12.2026: субтитры видео включаются переключателем
+  // Версия 216, 24.12.2026: субтитры видео включаются переключателем
   if(!db.meta.vid217){db.meta.vid217=1;const a=(db.ref.kbArticles||[]).find(x=>x.id==='a_kb');if(a&&a.html)a.html=a.html.replace('сами субтитры под картинкой можно выключить','чтобы субтитры шли под картинкой, включите переключатель «Субтитры» в панели плеера')}
+  // Решение заказчика 24.12.2026: видео и переключатель субтитров — одна версия 216. В сохранённых копиях новости v216–v218 заменяем сводной v216 и черновиком v217;
+  // прочитанное и строки колокольчика по ним убираем. Новость, созданную администратором самим, не трогаем
+  if(!db.meta.one216){db.meta.one216=1;const N=db.ref.news,ids=['v216','v217','v218'];if(Array.isArray(N)&&N.length){
+    const i=N.findIndex(n=>ids.includes(n.id)&&n._cb==='admin'),keep=N.filter(n=>!ids.includes(n.id)||n._cb!=='admin'),nw=(r.news||[]).filter(n=>ids.includes(n.id)&&!keep.some(k=>k.id===n.id)).map(x=>structuredClone(x));
+    N.length=0;N.push(...keep);N.splice(i<0?N.length:Math.min(i,N.length),0,...nw);
+    Object.keys(db.newsRead||{}).forEach(u=>{if(Array.isArray(db.newsRead[u]))db.newsRead[u]=db.newsRead[u].filter(x=>!ids.includes(x))});
+    if(Array.isArray(db.bell))db.bell=db.bell.filter(x=>!(x&&x.ev==='news'&&x.open&&ids.includes(x.open.id)))}}
   if(db.organization&&db.organization.payFirst==null)db.organization.payFirst=true;
   // Доработки 05.12.2026, П3 (ТЗ ed309): «Статус «В работе» у отчётов» включён, если такие отчёты уже есть; «Частичная оплата налога» — выключена
   if(db.organization&&db.organization.workSt==null)db.organization.workSt=(db.reports||[]).some(x=>x.status==='В работе'&&!x.superseded);
