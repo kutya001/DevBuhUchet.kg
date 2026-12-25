@@ -72,8 +72,8 @@ function renderStaff(body,tab,fresh){
 function staffKanban(){return {def:'role',by:['role','active','tg'],order:{role:ROLES.map(r=>r.name),active:['Активен','Заблокирован']},show:{role:()=>ROLES.map(r=>r.name)},
   drop(e,key,v,label){const bad=m=>toast(m,'alert',true);
     if(key!=='role')return bad('Перетаскиванием меняется только роль. Блокировка и остальное — в меню сотрудника');
-    if(!can('staff'))return bad('Нужно право «Сотрудники и роли»');if(e.role==='owner')return bad('Роль владельца не меняется');if(empLocked(e))return bad('Роль этого сотрудника меняет владелец');
-    const r=rolesAssignable().find(x=>x.name===v);if(!r)return bad(v==='Владелец организации'?'Владелец в организации один':'Эту роль назначает владелец');
+    if(!can('staff'))return bad('Нужно право «Сотрудники и роли»');if(e.role==='owner')return bad('Роль владельца не меняется: владельца меняет администратор платформы, обратитесь в поддержку');if(empLocked(e))return bad('Роль этого сотрудника меняет владелец');
+    const r=rolesAssignable().find(x=>x.name===v);if(!r)return bad(v==='Владелец организации'?'Владелец в организации один: его меняет администратор платформы, обратитесь в поддержку':'Эту роль назначает владелец');
     confirmDlg({title:'Сменить роль?',text:`${esc(e.fio)}: ${esc(ROLES.find(x=>x.id===e.role).name)} → ${esc(r.name)}. Права сотрудника изменятся сразу.`,ok:'Сменить роль',run:()=>{const o=e.role;e.role=r.id;log('emp',e.id,`Роль: ${ROLES.find(x=>x.id===o).name} → ${r.name}`);refreshAll();toast('Роль изменена','shield')}})}}}
 function empActions(e){const it=[{label:'Открыть карточку',icon:'user',run:()=>empCard(e)}];if(!empEditOff(e))it.push({label:'Изменить',icon:'edit',run:()=>empEditDlg(e)});
   if(e.role!=='owner'&&can('staff')){it.push({label:'Передать контрагентов',icon:'refresh',disabled:!empStats(e).cps,reason:!empStats(e).cps&&'Нет закреплённых контрагентов',run:()=>transferDlg(e)});if(empLocked(e))return it;
