@@ -3,7 +3,7 @@
 const path=require('path'),{chromium}=require('playwright');
 (async()=>{const b=await chromium.launch(),p=await b.newPage(),out=[];p.on('pageerror',e=>out.push('Ошибка на странице: '+e.message));
   await p.goto('file://'+path.join(__dirname,'dist/prototype.html'));await p.waitForFunction(()=>typeof aiMap==='function'&&!!document.querySelector('#mbody'));await p.waitForTimeout(800);
-  out.push(...await p.evaluate(async()=>{const bad=[],W=ms=>new Promise(r=>setTimeout(r,ms)),seen=new Set(),F=['profile','ai','reqs'];S.me='e1';derive();
+  out.push(...await p.evaluate(async()=>{const bad=[],W=ms=>new Promise(r=>setTimeout(r,ms)),seen=new Set(),F=['profile','ai','ailog','reqs'];S.me='e1';derive();
     const see=async(who,go,name)=>{const k=who+go.join('.');if(seen.has(k))return;seen.add(k);const m=mods().find(x=>x.id===go[0]);if(!m)return bad.push(`Карта экранов ИИ: «${name}» ведёт в модуль «${go[0]}», его нет`);
       if(go[1]&&!modTabs(m).some(t=>t.id===go[1]))return bad.push(`Карта экранов ИИ: «${name}» ведёт на вкладку «${go.join('.')}», её нет`);
       go_(go[0],go[1]);await W(25);if(S.mod!==go[0]||go[1]&&S.tab!==go[1])bad.push(`Карта экранов ИИ: «${name}» — вместо «${go.join('.')}» открылся «${S.mod}.${S.tab}»`)},go_=(a,c)=>window.eval(`go(${JSON.stringify(a)},${JSON.stringify(c||null)})`);
