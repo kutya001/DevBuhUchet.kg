@@ -82,3 +82,11 @@ button.ma-go span.t2,button.ma-go b.t1{display:block;white-space:normal}
   .ma-due>b{margin-left:auto}
   .ma-due .t1{white-space:normal}
 }
+/* Итог ведомости на телефоне — такой же карточкой, как строки */
+@media(max-width:767px){
+  table.ma-sh>tfoot{display:block;width:100%}
+  table.ma-sh>tfoot>tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px;padding:10px 12px;margin-top:8px;border:1px solid var(--border);border-radius:var(--r-m)}
+  table.ma-sh>tfoot>tr>td{display:block;padding:0!important;border:0!important;text-align:left!important}
+  table.ma-sh>tfoot>tr>td:first-child{grid-column:1/-1}
+  table.ma-sh>tfoot>tr>td[data-l]::before{content:attr(data-l);display:block;font-size:12px;font-weight:600;color:var(--muted)}
+}
