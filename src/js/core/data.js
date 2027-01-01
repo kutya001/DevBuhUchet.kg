@@ -867,6 +867,10 @@ const t=(e.indicators||[]).find(x=>x.name==='ФОТ');
     (R.avgWages||[]).forEach(w=>{const n=(r.avgWages||[]).find(x=>x.id===w.id);if(n&&n.full&&w.full==null)w.full=n.full});
     {const w=['v229','v230'];R.news=(R.news||[]).filter(x=>!['v231','v232','v233'].includes(x.id));w.forEach(k=>{const n=(r.news||[]).find(x=>x.id===k),i=R.news.findIndex(x=>x.id===k);if(n&&i>=0)R.news[i]=structuredClone(n);else if(n)R.news.push(structuredClone(n))})}
     if(U&&N){['tabs','rows'].forEach(k=>{if(U[k])['ma.money','ma.exp'].forEach(x=>delete U[k][x])});[['mods','ma'],['add','ma'],['cards','ma'],...Object.keys(N.tabs).filter(x=>x.startsWith('ma.')).map(x=>['tabs',x]),...Object.keys(N.rows).filter(x=>x.startsWith('ma.')).map(x=>['rows',x])].forEach(([k,x])=>{if(U[k])U[k][x]=N[k][x]})}}
+  // Видео урока «Учёт» (02.01.2027, v229): ролик, кнопка в статье и ссылка в новости — в справочники, сохранённые раньше
+  if(!db.meta.mgmtVid){db.meta.mgmtVid=1;const R=db.ref,mine=x=>x._ub&&x._ub!=='system',nx=(k,id)=>(r[k]||[]).find(x=>x.id===id),L=R.videos||(R.videos=[]),v=nx('videos','vd-b-mgmt');
+    if(v&&!L.some(x=>x.id===v.id))L.push(structuredClone(v));
+    [['kbArticles','a_ma'],['news','v229']].forEach(([k,id])=>{const i=(R[k]||[]).findIndex(x=>x.id===id),n=nx(k,id);if(n&&i>=0&&(k==='news'||!mine(R[k][i])))R[k][i]=structuredClone(n)})}
   if(db.organization&&db.organization.payFirst==null)db.organization.payFirst=true;
   // Доработки 05.12.2026, П3 (ТЗ ed309): «Статус «В работе» у отчётов» включён, если такие отчёты уже есть; «Частичная оплата налога» — выключена
   if(db.organization&&db.organization.workSt==null)db.organization.workSt=(db.reports||[]).some(x=>x.status==='В работе'&&!x.superseded);
