@@ -104,16 +104,8 @@ button.ma-go span.t2,button.ma-go b.t1{display:block;white-space:normal}
 #ma-c,#ma-p{display:flex;flex-direction:column;gap:14px;min-width:0}
 .orange{color:var(--orange)}
 /* Главное */
-.ma-hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px;padding:20px;border:1px solid var(--border);border-radius:var(--r-l,12px);background:var(--raised)}
 .ma-tot{display:flex;flex-direction:column;gap:4px;justify-content:center;min-width:0}
 .ma-tot>span:first-child{color:var(--muted);font-weight:550}
-.ma-big{border:0;background:none;color:var(--text);font:inherit;font-size:44px;line-height:1.1;font-weight:680;letter-spacing:-.02em;text-align:left;padding:0;cursor:pointer}
-.ma-big small{font-size:18px;font-weight:500;color:var(--muted);margin-left:8px;letter-spacing:0}
-.ma-side{display:flex;flex-direction:column}
-.ma-side button{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:10px 4px;border:0;border-bottom:1px solid var(--border);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
-.ma-side button:last-child{border-bottom:0}
-.ma-side button:hover{background:var(--row-hover)}
-.ma-side b{font-size:17px;white-space:nowrap}
 button.ma-acc{color:inherit;font:inherit;text-align:left;cursor:pointer;transition:border-color var(--t-fast)}
 button.ma-acc:hover{border-color:var(--border-strong)}
 .ma-acc .grow{display:flex;flex-direction:column;min-width:0}
@@ -155,7 +147,6 @@ button.ma-acc:hover{border-color:var(--border-strong)}
 .ma-fold[open]>summary>.ic:last-child{transform:rotate(180deg)}
 .ma-c2x{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:14px;align-items:start}
 /* Операции: срезы */
-.ma-slice{gap:10px}
 .ma-chips{display:flex;gap:6px;flex-wrap:wrap}
 .ma-chips>button{padding:5px 11px;border:1px solid var(--border);border-radius:999px;background:none;color:var(--muted);font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
 .ma-chips>button:hover:not(:disabled){border-color:var(--border-strong);color:var(--text)}
@@ -239,8 +230,6 @@ button.ma-acc:hover{border-color:var(--border-strong)}
 @media(max-width:767px){
   .ma-top .grow{display:none}
   .ma-top .ma-scr{flex-basis:100%;overflow-x:auto;scrollbar-width:none}
-  .ma-hero{grid-template-columns:minmax(0,1fr);padding:16px}
-  .ma-big{font-size:36px}
   .ma-year{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .ma-mc{padding:10px}
   .ma-mc>.tnum{font-size:14.5px}
@@ -248,9 +237,6 @@ button.ma-acc:hover{border-color:var(--border-strong)}
   .ma-dc{min-height:60px;padding:4px 3px;font-size:10.5px;gap:0}
   .ma-dn{font-size:12px;gap:3px}
   .ma-dc .tnum{white-space:nowrap;letter-spacing:-.03em}
-  .ma-slice .ma-chips{flex-wrap:nowrap}
-  .ma-slice .ma-scr{scrollbar-width:none}
-  .ma-slice .ma-chips>button{min-height:36px}
   .ma-agl{grid-template-columns:repeat(2,minmax(0,1fr))}
   .ma-nav{width:100%;justify-content:space-between}
   .ma-ch{grid-template-columns:44px minmax(0,1fr)}
@@ -259,7 +245,6 @@ button.ma-acc:hover{border-color:var(--border-strong)}
   .ma-tab td button{min-width:32px;height:40px}
 }
 @media(min-width:900px){.cols2.ma-eq{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.ma-side button>span{display:flex;flex-direction:column}
 .ma-accs{grid-template-columns:repeat(auto-fit,minmax(205px,1fr))}
 .ma-kp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .ma-k{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border:1px solid var(--border);border-radius:var(--r-m);background:var(--raised);color:inherit;font:inherit;text-align:left;min-width:0}
@@ -309,3 +294,16 @@ button.ma-k:hover{border-color:var(--border-strong)}
 .ma-sv[hidden]{display:none}
 @media(max-width:767px){.ma-sv .hint{display:none}.ma-tab td[data-sr]{min-width:34px;height:40px}.ma-tp{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.ma-tp>*{flex:none}.ma-tp>span{min-width:0}.ma-plr .ma-in{width:112px}.ma-plt .btn{width:100%}.ma-sv .btn{flex:1}.ma-mt .fld{padding-left:0}}
 .ma-tab td.num,.ma-tab th:nth-last-child(-n+2){padding-left:8px;text-align:right}
+/* v232: общий стиль — карточки, шапка документа в окне */
+.ma-p4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.ma-hg{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px 18px}
+.ma-hg>div{display:flex;flex-direction:column;gap:5px;align-items:flex-start;min-width:0}
+.ma-hg>div>span:first-child{color:var(--muted);font-size:12.5px}
+.ma-hg .inp{width:100%}
+@media(max-width:1100px){.ma-p4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:767px){.ma-p4{gap:8px}.ma-p4 .plate{padding:10px 12px;gap:4px}.ma-hg{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ma-p4 .plate{flex-direction:column;flex-wrap:nowrap;align-items:flex-start;gap:7px;padding:12px 14px 13px}
+.ma-p4 .plate .pl-top{flex:none;min-width:0}
+.ma-p4 .plate .pl-val{font-size:23px;margin:0;text-align:left}
+.ma-p4 .plate .pl-sub{position:static;width:auto;height:auto;clip:auto;white-space:normal;line-height:1.35}
+@media(max-width:767px){.ma-p4 .plate{padding:10px 12px}.ma-p4 .plate .pl-val{font-size:18px}.ma-p4 .plate .pl-dot{display:none}.ma-p4 .plate .pl-top{font-size:12px;line-height:1.25}}

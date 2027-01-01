@@ -8,11 +8,12 @@ const maKp=(id,l,v,sub,run)=>`<${run?'button type="button"':'div'} class="ma-k" 
 const maMonths=()=>{const o=[];for(let k=ym(TODAY);k>=ym(maStart());k=addMonths(k,-1))o.push(k);return o};
 const maMSel=(id,m)=>`<select class="inp ma-msel" id="${id}" aria-label="Месяц">${maMonths().map(v=>`<option value="${v}" ${v===m?'selected':''}>${maCap(ymLabel(v))}</option>`).join('')}</select>`;
 const maMSelB=(el,id)=>{const x=$('#'+id,el);if(x)x.onchange=e=>{S.maM=e.target.value;renderPage()}};
-function renderMaPay(body,fresh){const v=S.maPay||'over';body.innerHTML=`${maHead('pay',maSeg('mpv',MA_PAYV,v))}<div id="ma-p"></div>`;maTopBind(body);$$('[data-mpv]',body).forEach(b=>b.onclick=()=>{S.maPay=b.dataset.mpv;S.maDoc=null;S.maPl=null;renderPage()});const h=$('#ma-p',body);({over:maPayOver,docs:maPayDocs,pays:maPayOuts,time:maPayTime,reps:maPayReps,ppl:maPayPpl}[v]||maPayOver)(h,fresh)}
+function renderMaPay(body,fresh){const v=S.maPay||'over';body.innerHTML=`${maHead('pay',maSeg('mpv',MA_PAYV,v))}<div id="ma-p"></div>`;maTopBind(body);$$('[data-mpv]',body).forEach(b=>b.onclick=()=>{S.maPay=b.dataset.mpv;renderPage()});const h=$('#ma-p',body);({over:maPayOver,docs:maPayDocs,pays:maPayOuts,time:maPayTime,reps:maPayReps,ppl:maPayPpl}[v]||maPayOver)(h,fresh)}
 const maMiss=()=>EMP.filter(e=>e.active&&!maTerm(e.id)&&e.role!=='owner');
 const maMissHtml=()=>{const L=maMiss();return L.length?`<div class="note">${ic('users')}<span class="grow">Без условий оплаты: ${esc(L.map(e=>e.short).join(', '))}. В начисление они не попадут.</span>${can('payRun')?'<button class="btn sm" data-miss>Заполнить</button>':''}</div>`:''};
 const maMissB=el=>$$('[data-miss]',el).forEach(b=>b.onclick=()=>maTermDlg(maMiss()[0].id));
-const maDocGo=m=>{S.maPay='docs';S.maDoc=m;S.maM=m;if(S.mod==='ma'&&S.tab==='pay')renderPage();else go('ma','pay')};
+// Документ открывается окном поверх той вкладки, где человек сейчас
+const maDocGo=m=>{const s=maSheet(m);if(!s)return;S.maM=m;if(S.mod!=='ma')go('ma','pay');maDocDlg(s)};
 /* ── «Обзор»: кому, за что и сколько; что делать дальше ── */
 function maPayOver(h){const m=maPayM(),s=maSheet(m),why=maSheetWhy(m),rows=s?s.rows:why?[]:maBuild(m),ok=s&&s.st==='ok',left=maR2(rows.reduce((a,r)=>a+maLeft(r,m),0)),got=maR2(rows.reduce((a,r)=>a+maGot(r.emp,m),0)),run=can('payRun'),old=MA.sheets.filter(x=>x.st==='ok'&&x.m!==m&&x.rows.some(r=>maLeft(r,x.m)>0));
   const tax=maPayTax().filter(t=>t.m===m&&t.left>0),step=why&&!s?null:!s?['Начисление ещё не сделано. Ниже предварительный расчёт.','Создать документ',()=>maNewDoc(m)]:!ok?['Документ в черновике: проверьте суммы и утвердите.','Открыть документ',()=>maDocGo(m)]:left>0?[`Утверждено. Осталось выплатить ${som(left)}.`,'Создать ведомость на выплату',()=>maPayDlg(m)]:tax.length?[`Зарплата выплачена. Осталось уплатить налог и взносы: ${som(maSum(tax,'left'))}.`,'Уплатить',()=>maTaxPick()]:['За этот месяц всё начислено и выплачено.'];
