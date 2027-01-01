@@ -8,7 +8,7 @@
 .ma-segr .seg::-webkit-scrollbar{display:none}
 .ma-segr .seg button{white-space:nowrap;flex:none}
 .ma-msel{width:auto;min-width:160px}
-/* «Месяц по шагам» */
+/* Условия закрытия месяца */
 .ma-sl{display:flex;gap:6px;flex-wrap:wrap}
 .ma-s{display:inline-flex;align-items:center;gap:7px;padding:6px 11px 6px 7px;border:1px solid var(--border);border-radius:999px;background:var(--raised);color:var(--muted);font-size:12.5px;cursor:pointer;transition:background var(--t-fast),border-color var(--t-fast)}
 .ma-s:hover{background:var(--btn-hover);border-color:var(--border-strong)}

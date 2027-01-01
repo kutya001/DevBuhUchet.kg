@@ -142,7 +142,7 @@ function stepTo(k,id,to){
     if(to==='Подтверждена'){const why=taskConfWhy(t);if(why)return toast(why,'alert',true);return taskConfDlg(t)}return}
   if(k==='svc'){const c=CPM[+id];if(!c)return;const lab=to==='Приостановлен'?'Приостановить обслуживание':to==='В архиве'?'В архив':c.archived?'Вернуть из архива':'Возобновить обслуживание';
     const it=cpActions(c).find(x=>x&&x.label===lab)||(to==='Обслуживается'&&cpActions(c).find(x=>x&&x.label==='Отменить приостановку'));if(!it||it.disabled)return toast(it&&it.reason||'Нет права на это действие','alert',true);return it.run()}
-  if(k==='ind'){const o=KMI[id];if(!o||mcNo(mcObj(k,o)))return;if(!can('indCheck'))return toast('Нет права «Проверять показатели»','alert',true);
+  if(k==='ind'){const o=KMI[id];if(!o)return;if(!can('indCheck'))return toast('Нет права «Проверять показатели»','alert',true);
     return confirmDlg({title:'Отметить месяц проверенным?',text:`${esc(o.name)}: значения проверены. Если потом изменить значение, месяц вернётся в «Заполнено» и потребует повторной проверки.`,ok:'Проверено',run:()=>{log('km',o.id,'Статус: Заполнено → Проверено',o.cp);o.status='Проверено';refreshAll();toast('Месяц отмечен проверенным')}})}
   if(k==='proj'){const p=PROJECTS.find(x=>x.id===id);if(!p)return;if(!can('projects'))return toast('Нет права менять проекты','alert',true);
     return confirmDlg({title:`Перевести проект в «${to}»?`,text:`Проект «${esc(p.name)}»: ${esc(p.status)} → ${esc(to)}. Это попадёт в историю статусов.`,ok:to==='Завершён'?'Завершить':'В работу',run:()=>setProjStatus(p,to)})}
