@@ -101,6 +101,7 @@ function aiCanOpen(o){const id=o.id;return o.k==='report'?!isAdmin()&&visReports
 function aiOpen(o){if(!aiCanOpen(o))return toast('Запись удалена или больше вам не доступна','alert',true);
   if(o.k==='report')return openReport(REPORTS.find(r=>r.id===o.id));if(o.k==='task')return openTask(TASKS.find(t=>t.id===o.id));if(o.k==='cp')return openCp(CPM[o.id],o.tab);
   if(o.k==='prop')return aiPropOpen(AI_PROPS.find(p=>p.id===o.id));
+  if(o.k==='maexp'){const e=MA.exps.find(x=>x.id===o.id&&!x.del);return e?maExpDlg({e}):toast('Расход удалён','alert',true)}
   if(o.k==='art'){const a=KB_ARTS.find(x=>x.id===o.id);return a&&kbArtDlg(a)}
   if(o.k==='ask')return reqForm('q',{v:{topic:reqClip(o.q,120),text:o.q}});
   if(o.k==='dmt'){const t=DM_TPL.find(x=>x.id===o.id);if(!t)return toast('Шаблон удалён','alert',true);MODALS.slice().forEach(m=>m.close());go('dm','tpl');return setTimeout(()=>o.dash?ddDesign(t):dmEdit(t),60)}
