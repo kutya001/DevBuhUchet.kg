@@ -20,7 +20,7 @@ const maKindName=k=>(MA_KINDS.find(x=>x[0]===k)||['',''])[1];
 function maInit(){MA_LISTS.forEach(k=>{if(!Array.isArray(MA[k]))MA[k]=[]});MA_OBJS.forEach(k=>{if(!MA[k])MA[k]={}});
   if(!MA.cats.length)MA.cats.push(...MA_CATS.map(([id,name,sys])=>({id,name,...(sys?{sys:1}:{})})));
   if(!MA.met)MA.met={salary:{on:1,v:40000},fee:{on:0,v:15},cp:{on:0,v:5000},rep:{on:0,v:300,by:{}},prem:{on:1}};if(!MA.tariff)MA.tariff='spino';
-  // До v231 одна выплата была сразу на нескольких человек: теперь ведомость и по операции на каждого
+  // До v229 одна выплата была сразу на нескольких человек: теперь ведомость и по операции на каждого
   if(MA.outs.some(o=>!o.pl)){const N=[];let n=MA.outs.reduce((a,x)=>Math.max(a,+String(x.id).slice(2)||0),0);MA.outs.forEach(o=>{if(o.pl){N.push(o);return}const au={_ub:o._ub,_cb:o._cb,_ua:o._ua,_ca:o._ca},p={id:maId(MA.pls,'pl'),m:o.m,kind:o.kind,acc:o.acc,date:o.date,rows:Object.entries(o.items).map(([emp,sum])=>({emp,sum})),...au,...(o.del?{del:o.del}:{})};MA.pls.push(p);Object.entries(o.items).forEach(([e,v],i)=>N.push({...o,id:i?'po'+(++n):o.id,items:{[e]:v},pl:p.id}))});MA.outs=N}}
 maInit();
 const maOn=()=>feat('mgmt'),maR2=n=>Math.round((+n||0)*100)/100;

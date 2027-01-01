@@ -1,8 +1,8 @@
 'use strict';
-// Управленческий учёт: вкладки, «Главное», «Операции», «Долги» (v230, И1, И2, И5)
+// Управленческий учёт: вкладки, «Главное», «Операции», «Долги» (v229, И1, И2, И5)
 /* ═════════════ Вкладки и меню «+ Добавить» ═════════════ */
 const maTabs=()=>{const v=can('maView');return [v?{id:'main',label:'Главное',icon:'home'}:null,v?{id:'ops',label:'Операции',icon:'list'}:null,can('payView')?{id:'pay',label:'Зарплата',icon:'users'}:null,v?{id:'cal',label:'Платёжный календарь',icon:'calendar',count:maDue().filter(x=>x.due<TODAY).length||'',red:1}:null,v?{id:'debt',label:'Долги',icon:'scale'}:null,v?{id:'rep',label:'Отчёты',icon:'chart'}:null,v?{id:'dict',label:'Справочники',icon:'book'}:null]};
-/* «+ Добавить» — у каждой вкладки своё (v231): на «Главном» и в «Отчётах» кнопки нет */
+/* «+ Добавить» — у каждой вкладки своё (v229): на «Главном» и в «Отчётах» кнопки нет */
 function maAdd(){const ed=can('maEdit'),run=can('payRun'),t=S.tab,pv=S.maPay||'over',prem={label:'Премия',icon:'star',run:()=>maPremDlg()},abs={label:'Отпуск, больничный',icon:'calendar',run:()=>maAbsDlg()},corr={label:'Корректировка',icon:'edit',sub:'Исправить начисленное',run:()=>maCorrDlg()},doc={label:'Документ начисления',icon:'file',run:()=>maNewDoc()},pl={label:'Ведомость на выплату',icon:'wallet',sub:'Зарплата или аванс',run:()=>maPlNew()},bill={label:'Счёт поставщика',icon:'briefcase',sub:'Ещё не оплачен',run:()=>maExpDlg({pre:{un:true}})},sup={label:'Поставщик',icon:'briefcase',run:()=>maSupDlg()},plan={label:'Платёж в календарь',icon:'calendar',sub:'Один раз или с повтором',run:()=>maRecurDlg()};
   if(t==='ops')return [...(ed||run?[{label:'Приход',icon:'dn',sub:'Клиент заплатил, прочий доход, вложение',run:()=>maOpDlg(1)},{label:'Расход',icon:'up',sub:'Покупка, поставщик, зарплата, налог',run:()=>maOpDlg(-1)}]:[]),...(ed?[{label:'Перевод между счетами',icon:'repeat',run:()=>maMoveDlg('tr')}]:[])];
   if(t==='pay')return !run?[]:({docs:[doc,prem,abs,corr],pays:[pl,{label:'Ведомость на аванс',icon:'wallet',run:()=>maPlNew('adv')}],time:[abs],ppl:[{label:'Сотрудник',icon:'user',sub:'С входом в программу',run:()=>can('staff')?empAddDlg():toast('Нужно право «Сотрудники и роли»','lock',true)},{label:'Работник без входа',icon:'users',sub:'Например, уборка или курьер',run:()=>maWorkerDlg()}],reps:[]})[pv]||[doc,pl,prem,abs];
@@ -12,10 +12,10 @@ function maAdd(){const ed=can('maEdit'),run=can('payRun'),t=S.tab,pv=S.maPay||'o
   return []}
 // Прежние адреса вкладок (v229): из старых уведомлений и ссылок
 const MA_OLD={money:'main',exp:'cal'};
-/* Строка над содержимым: слева переключатель вкладки, справа «Спросить ИИ» и «+ Добавить» */
-function maHead(tab,left=''){const n=MA_WIZ.length-Object.keys(MA.done).length;return `${maOwner()&&n>0?`<div class="note yellow">${ic('sliders')}<span class="grow">Настройка модуля не закончена: осталось шагов ${n}. Введённое сохранено.</span><button class="btn sm" data-mawiz>Продолжить настройку</button></div>`:''}<div class="row ma-top">${left}<span class="grow"></span>${aiMine()?`<button class="btn sm" data-maai="${tab}">${ic('spark','sm')}Спросить ИИ</button>`:''}</div>`}
+/* Строка над содержимым: слева переключатель вкладки, справа «+ Добавить». Слева ничего нет — строки нет, а «+ Добавить» встаёт в панель таблицы, как в других модулях */
+function maHead(tab,left=''){const n=MA_WIZ.length-Object.keys(MA.done).length;return `${maOwner()&&n>0?`<div class="note yellow">${ic('sliders')}<span class="grow">Настройка модуля не закончена: осталось шагов ${n}. Введённое сохранено.</span><button class="btn sm" data-mawiz>Продолжить настройку</button></div>`:''}${left?`<div class="row ma-top">${left}<span class="grow"></span></div>`:''}`}
 function maTopBind(body){const ab=$('#add-btn'),tp=$('.ma-top',body);if(ab&&tp&&!isMobile())tp.append(ab);
-  $$('[data-mawiz]',body).forEach(b=>b.onclick=()=>maWizard());$$('[data-maai]',body).forEach(b=>b.onclick=()=>maAskDlg(b.dataset.maai));const on=body.querySelector('.ma-top .seg .on');if(on&&on.scrollIntoView&&isMobile())on.scrollIntoView({block:'nearest',inline:'nearest'})}
+  $$('[data-mawiz]',body).forEach(b=>b.onclick=()=>maWizard());const on=body.querySelector('.ma-top .seg .on');if(on&&on.scrollIntoView&&isMobile())on.scrollIntoView({block:'nearest',inline:'nearest'})}
 function renderMa(body,tab,fresh){maInit();if(MA_OLD[tab])return go('ma',MA_OLD[tab]);return ({main:renderMaMain,ops:renderMaOps,pay:renderMaPay,cal:renderMaCal,debt:renderMaDebt,rep:renderMaRep,dict:renderMaDict}[tab]||renderMaMain)(body,fresh)}
 const maSeg=(k,L,cur)=>`<div class="ma-scr"><div class="seg" role="tablist">${L.map(([id,t,n])=>`<button type="button" class="${cur===id?'on':''}" role="tab" aria-selected="${cur===id}" data-${k}="${id}">${t}${n?` <span class="badge">${n}</span>`:''}</button>`).join('')}</div></div>`;
 
@@ -69,7 +69,7 @@ const maOpSum=x=>x.g==='tr'?fmtM(Math.abs(x.sum)):`<span class="${x.sum>0?'green
 const maOpRow=(x,i)=>`<div class="li ma-due" data-mop="${i}"><span class="pl-dot ${x.g==='tr'?'gray':x.sum>0?'green':'red'}">${ic(x.g==='tr'?'repeat':x.sum>0?'dn':'up','sm')}</span><div class="grow"><div class="t1">${esc(maOpT(x))}</div><div class="t2">${fmtD(x.d)} · ${esc(maGrp(x.g))} · ${esc(maOpAcc(x))}</div></div><b class="tnum ma-am">${maOpSum(x)}</b></div>`;
 const maOpBind=(el,L)=>$$('[data-mop]',el).forEach(b=>b.onclick=()=>maOpenRow(L[+b.dataset.mop]));
 function renderMaOps(body,fresh){const R=()=>maOpRows(maLedger()),f=S.maOpF;S.maOpF=null;
-  body.innerHTML=`${maHead('ops','<span class="ma-asof">Все движения денег фирмы</span>')}<div class="plates" id="mo-pl"></div><div id="ma-led"></div>`;maTopBind(body);
+  body.innerHTML=`${maHead('ops')}<div class="plates" id="mo-pl"></div><div id="ma-led"></div>`;maTopBind(body);
   // Статистика считается по строкам, которые видны после фильтра и поиска: месяц или год выбирают фильтром столбца «Дата»
   const st=Q=>{const i=maR2(Q.filter(x=>x.g!=='tr'&&x.sum>0).reduce((a,x)=>a+x.sum,0)),o=maR2(Q.filter(x=>x.g!=='tr'&&x.sum<0).reduce((a,x)=>a-x.sum,0)),n=k=>Q.filter(x=>maOpKind(x)===k).length;$('#mo-pl',body).innerHTML=maPl4([['Приход','dn','green','Пришло',i,`операций: ${n('Приход')}`],['Расход','up','red','Ушло',o,`операций: ${n('Расход')}`],['','scale',i<o?'red':'blue','Разница',maR2(i-o),'пришло минус ушло'],['Перевод','repeat','gray','Переводы',n('Перевод'),'между своими счетами',1]])};
   // На телефоне — короткие строки вместо карточек: листать быстрее
