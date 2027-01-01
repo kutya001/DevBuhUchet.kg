@@ -4,12 +4,13 @@
 /* ═════════════ Управленческий учёт: данные ═════════════
    DB.mgmt: since — «Вести учёт с» (первое число месяца); done — пройденные шаги настройки; tariff — тариф Соцфонда фирмы; met — методы начисления с обычными суммами;
    acc0 — остатки счетов на дату начала; cats — статьи; sups — поставщики; exps — расходы (pays — оплаты, due — «Ещё не оплачен», old — долг до начала учёта, spread — на сколько месяцев);
-   recur — постоянные расходы; moves — переводы, вложения, займы, прочий доход; workers — работники без входа; terms — условия оплаты с датой «Действует с»;
+   recur — повторяющиеся и разовые плановые платежи (поля — в mgmt-plan.js); moves — переводы, вложения, займы, прочий доход; workers — работники без входа; terms — условия оплаты с датой «Действует с»;
    ytd — начислено и удержано с начала года; sheets — ведомости; outs — авансы и выплаты; taxp — оплаты налога и взносов; abs — отсутствия; prems — премии;
-   resp — журнал ответственных; recs — сверки; closed — закрытые периоды; plan — план по статьям; vac — начальный остаток отпуска и средний заработок; fired — увольнения */
+   resp — журнал ответственных; recs — сверки; closed — закрытые периоды; plan — план по статьям; vac — начальный остаток отпуска и средний заработок; fired — увольнения;
+   tabs — поправки табеля: месяц → сотрудник → день → часы; payDay — день выплаты зарплаты; у ведомости cfg — кого и какие методы в этом документе не считать */
 const MA=DB.mgmt;
 const MA_LISTS=['cats','sups','exps','recur','moves','workers','terms','sheets','outs','taxp','abs','prems','resp','recs','closed'];
-const MA_OBJS=['respNow','acc0','ytd','plan','vac','fired','done'];
+const MA_OBJS=['respNow','acc0','ytd','plan','vac','fired','done','tabs'];
 const MA_CATS=[['pay','Зарплата',1],['paytax','Налоги и взносы с зарплаты',1],['intern','Стажёрские',1],['bonus','Бонусы сотрудникам',1],['ftax','Налоги фирмы'],['rent','Аренда'],['util','Коммунальные услуги'],['net','Связь и интернет'],['soft','Программы и подписки'],['ads','Реклама'],['edu','Обучение'],['car','Транспорт'],['bank','Банк'],['other','Прочее']];
 const MA_METS=[['salary','Оклад','сом в месяц','За отработанные дни по производственному календарю'],['fee','Процент от оплат за обслуживание','%','От денег, которые за месяц заплатили свои контрагенты'],['cp','Сумма за контрагента','сом в месяц','За каждого своего контрагента на обслуживании'],['rep','Сумма за сданный отчёт','сом за отчёт','Получает тот, кто сдал отчёт'],['prem','Премия','сом','Разовая или каждый месяц, с причиной']];
 const MA_MM=Object.fromEntries(MA_METS.map(x=>[x[0],x]));
@@ -84,15 +85,20 @@ const maSubDay=r=>String(repConfOn()?r.confAt||'':r.subAt||r.subDate||'').slice(
 const maRepWho=r=>r.subBy||r.resp;
 // Отчёты, за которые уже заплатили в утверждённых ведомостях прошлых месяцев: за один отчёт платим один раз
 function maRepPaid(id,m){const o=new Map();MA.sheets.filter(s=>s.st==='ok'&&s.m<m).sort((a,b)=>a.m<b.m?-1:1).forEach(s=>s.rows.forEach(r=>(r.reps||[]).forEach(x=>{if(x.back)o.delete(x.r+':'+r.emp);else o.set(x.r+':'+r.emp,{r:x.r,emp:r.emp,v:x.v})})));return [...o.values()].filter(x=>!id||x.emp===id)}
+// Настройка документа начисления: off — кого не включать, met — какие методы у человека не считать
+const maCfg=m=>(maSheet(m)||{}).cfg||{};
+// Табель: сколько часов в этот день. Поправка из MA.tabs важнее графика, отсутствие важнее поправки
+const maHours=t=>8*Math.min(1,t&&t.rate||1),maTabO=(id,m,d)=>{const x=((MA.tabs[m]||{})[id]||{})[+d.slice(8)];return x==null?null:+x};
+const maTabPart=(id,m,d,t)=>{const o=maTabO(id,m,d);return o==null?1:Math.min(1,o/maHours(t))};
 function maCalc(id,m){const t=maTerm(id,m),p=maWho(id),f=MA.fired[id],L=[],add=(k,name,how,sum)=>L.push({k,t:name,how,sum:maR2(sum)});let reps=[];
-  const days=maDays(m),wd=days.filter(isWorking),inJob=d=>d>=t.hired&&(!f||d<=f.date),abs=maAbs(id,m),off=new Set(abs.flatMap(a=>maAbsDays(a,m))),work=wd.filter(d=>inJob(d)&&!off.has(d)),o={ded:t.ded,rate:t.rate||1},M=t.met,rt=t.rate&&t.rate!==1?` × ставка ${String(t.rate).replace('.',',')}`:'';
-  if(M.salary){const g=M.salary.net?maGrossUp(M.salary.v,t.kind,m,o):M.salary.v;add('salary',t.kind==='st'?'Стажёрские':'Оклад',`${som(g)}${M.salary.net?` (на руки ${som(M.salary.v)})`:''}${rt}${work.length===wd.length?`, отработан весь месяц: ${wd.length} раб. дн.`:` × ${work.length} из ${wd.length} рабочих дней`}`,wd.length?g*(t.rate||1)*work.length/wd.length:0)}
+  const days=maDays(m),wd=days.filter(isWorking),inJob=d=>d>=t.hired&&(!f||d<=f.date),abs=maAbs(id,m),off=new Set(abs.flatMap(a=>maAbsDays(a,m))),work=wd.filter(d=>inJob(d)&&!off.has(d)),o={ded:t.ded,rate:t.rate||1},X=(maCfg(m).met||{})[id]||[],M=Object.fromEntries(Object.entries(t.met).filter(([k])=>!X.includes(k))),W=maR2(work.reduce((a,d)=>a+maTabPart(id,m,d,t),0)),rt=t.rate&&t.rate!==1?` × ставка ${String(t.rate).replace('.',',')}`:'';
+  if(M.salary){const g=M.salary.net?maGrossUp(M.salary.v,t.kind,m,o):M.salary.v;add('salary',t.kind==='st'?'Стажёрские':'Оклад',`${som(g)}${M.salary.net?` (на руки ${som(M.salary.v)})`:''}${rt}${W===wd.length?`, отработан весь месяц: ${wd.length} раб. дн.`:` × ${String(W).replace('.',',')} из ${wd.length} рабочих дней по табелю`}`,wd.length?g*(t.rate||1)*W/wd.length:0)}
   if(M.fee){const L2=FEEPAYS.filter(x=>!x.del&&ym(x.date)===m&&x.date>=maStart()&&CPM[x.cp]&&maRespAt(CPM[x.cp],x.date)===id),s=L2.reduce((a,x)=>a+(x.back?-x.amount:x.amount),0);add('fee','Процент от оплат за обслуживание',`${String(M.fee.v).replace('.',',')} % от ${som(s)}, оплат: ${L2.length}`,Math.max(0,s)*M.fee.v/100)}
   if(M.cp){let n=0,part=0;CPS.forEach(c=>{if(noSvc(c)||!inService(c,m)||feeOffM(c,m))return;const k=days.filter(d=>inJob(d)&&maRespAt(c,d)===id).length;if(!k)return;n++;part+=k/days.length});add('cp','Сумма за контрагента',`${som(M.cp.v)} × ${n} ${plural(n,'контрагент','контрагента','контрагентов')}${Math.abs(part-n)>.001?`, за дни ответственности (${String(maR2(part)).replace('.',',')} полного месяца)`:''}`,M.cp.v*part)}
   if(M.rep){const was=maRepPaid(null,m),had=new Set(was.map(x=>x.r)),by=(MA.met.rep||{}).by||{},R=REPORTS.filter(r=>r.status==='Сдан'&&!r.superseded&&maSubDay(r).slice(0,7)===m&&maSubDay(r)>=maStart()&&maRepWho(r)===id&&!had.has(r.id)),v=r=>by[r.t]!=null?by[r.t]:M.rep.v,sum=R.reduce((a,r)=>a+v(r),0);
     reps=R.map(r=>({r:r.id,v:v(r)}));const own=R.some(r=>v(r)!==M.rep.v);add('rep','Сумма за сданный отчёт',`${own?`отчётов: ${R.length}, у части видов своя сумма`:`${som(M.rep.v)} × ${R.length} ${plural(R.length,'отчёт','отчёта','отчётов')}`}`,sum);
     const back=was.filter(x=>x.emp===id&&(y=>!y||y.status!=='Сдан')(REPORTS.find(y=>y.id===x.r)));if(back.length){reps.push(...back.map(x=>({r:x.r,v:-x.v,back:1})));add('rep','Возвращены на исправление',`отчётов: ${back.length}, оплачены в прошлых ведомостях`,-back.reduce((a,x)=>a+x.v,0))}}
-  MA.prems.filter(x=>x.emp===id&&!x.del&&(x.m===m||x.every&&x.m<=m&&(!x.till||m<=x.till))).forEach(x=>add('prem',x.sum<0?'Премия уменьшена':'Премия',x.why,x.sum));
+  (X.includes('prem')?[]:MA.prems).filter(x=>x.emp===id&&!x.del&&(x.m===m||x.every&&x.m<=m&&(!x.till||m<=x.till))).forEach(x=>add('prem',x.sum<0?'Премия уменьшена':'Премия',x.why,x.sum));
   const pr=L.filter(x=>x.k==='prem').reduce((a,x)=>a+x.sum,0);if(pr<0)add('prem','Премия не бывает меньше нуля','уменьшение больше премии не учитывается',-pr);
   if(t.kind!=='st'&&t.kind!=='ip'){abs.filter(a=>a.kind==='vac').forEach(a=>{const n=maAbsDays(a,m).length,v=maAvgDay(id,a.from.slice(0,7));add('vac','Отпускные',`${n} дн. × ${som(v.v)} в день: ${v.how}`,n*v.v)});
     abs.filter(a=>a.kind==='sick'&&a.sum>0&&a.from.slice(0,7)===m).forEach(a=>add('sick','Больничный',`${fmtD(a.from)}–${fmtD(a.to)}, сумму ввёл бухгалтер`,a.sum));
@@ -108,7 +114,7 @@ const maGot=(id,m,kind)=>maR2(maOuts(m,kind).reduce((a,o)=>a+(o.items[id]||0),0)
 function maCarry(id,m,deep=0){const k=addMonths(m,-1),s=maSheet(k);if(!s||s.st!=='ok'||deep>12)return 0;const r=s.rows.find(x=>x.emp===id);return r?Math.max(0,maR2(maGot(id,k)+maCarry(id,k,deep+1)-r.net)):0}
 function maLeft(r,m){return maR2(Math.max(0,r.net-maGot(r.emp,m)-maCarry(r.emp,m)))}
 const maAdvOf=(r,m)=>maR2(maGot(r.emp,m,'adv')+maCarry(r.emp,m));
-const maBuild=m=>maInMonth(m).map(p=>maCalc(p.id,m));
+const maBuild=m=>maInMonth(m).filter(p=>!((maCfg(m).off||[]).includes(p.id))).map(p=>maCalc(p.id,m));
 // Отпечаток версии: одобрение в чате относится к показанной ведомости, изменилось хоть одно число — кнопка не срабатывает
 const maVer=(rows,m)=>{const s=JSON.stringify(rows.map(r=>[r.emp,r.gross,r.soc,r.tax,r.net,r.firm,r.top,maAdvOf(r,m)]));let h=7;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return (h>>>0).toString(36)};
 function maSheetSt(s){if(!s)return 'Не рассчитана';if(s.st!=='ok')return 'Черновик';const paid=maOuts(s.m,'pay').length,left=s.rows.reduce((a,r)=>a+maLeft(r,s.m),0);return left<=.004?'Выплачена':paid?'Выплачена частично':'Утверждена'}
@@ -136,15 +142,13 @@ const maSupAdv=id=>maR2(maExps().filter(e=>e.sup===id).reduce((a,e)=>a+Math.max(
 const maSupDebt=id=>maR2(maExps().filter(e=>e.sup===id).reduce((a,e)=>a+maExpLeft(e),0));
 // Доля расхода в месяце m: расход вперёд раскладывается на 2–12 месяцев поровну
 function maExpIn(e,m){if(e.old)return 0;const n=e.spread>1?e.spread:1,k=(+m.slice(0,4)-+e.month.slice(0,4))*12+(+m.slice(5)-+e.month.slice(5));if(k<0||k>=n)return 0;const p=maR2(e.sum/n);return k===n-1?maR2(e.sum-p*(n-1)):p}
-// Постоянные расходы: в свой день появляются в «К оплате», деньги уходят только после «Оплачено»
-function maRecDue(){const out=[];MA.recur.filter(r=>r.on!==0&&!r.del).forEach(r=>{for(let m=r.from;m<=ym(TODAY);m=addMonths(m,1)){const d=m+'-'+String(Math.min(r.day,+lastDay(m).slice(8))).padStart(2,'0');if(d>addDays(TODAY,3)||maExps().some(e=>e.rec===r.id&&e.month===m)||(r.skip||[]).includes(m)||maShut(m))continue;out.push({r,m,due:d})}});return out}
-// «К оплате»: счета поставщиков, постоянные расходы, взносы и налог; просроченные первыми
+// Что заплатить: счета поставщиков, повторяющиеся платежи, взносы и налог; просроченные первыми
 function maDue(){const L=[...maExps().filter(e=>maExpLeft(e)>0).map(e=>({k:'e'+e.id,t:(maSup(e.sup)||{}).name||maCat(e.cat).name,x:maCat(e.cat).name+(e.old?' · долг до начала учёта':` · ${ymLabel(e.month)}`),sum:maExpLeft(e),due:e.due||e.month+'-01',e})),
-    ...maRecDue().map(x=>({k:'r'+x.r.id+':'+x.m,t:(maSup(x.r.sup)||{}).name||maCat(x.r.cat).name,x:`${maCat(x.r.cat).name} · каждый месяц · ${ymLabel(x.m)}`,sum:x.r.sum,due:x.due,rec:x})),
+    ...maRecDue().map(x=>({k:'r'+x.r.id+':'+x.key,t:maRecName(x.r),x:`${maRecKind(x.r)} · ${maRecTxt(x.r)}`,sum:x.r.sum||0,due:x.due,rec:x})),
     ...maPayTax().filter(x=>x.left>0).map(x=>({k:`t${x.k}:${x.m}`,t:x.t,x:'Налоги и взносы с зарплаты',sum:x.left,due:x.due,tax:x}))];
   return L.sort((a,b)=>a.due<b.due?-1:a.due>b.due?1:0)}
 // Напоминания о сроках поставщикам: за 3 дня и в день срока; долг виден тем, кто видит деньги фирмы
-function maBell(){if(!maOn())return;const to=EMP.filter(e=>e.active&&aiAskSee(e,'maView')).map(e=>e.id);maDue().filter(x=>x.e||x.rec).forEach(x=>{const n=diffDays(x.due,TODAY);if(n>3)return;const when=n>0?'soon':n===0?'day':'over';bellPutAll(to,{kind:'other',ev:'ma_due',open:{k:'ma',tab:'exp'},text:tplFill('tgMaDue',{поставщик:x.t,сумма:som(x.sum),дата:fmtD(x.due)}),key:`ma_due:${x.k}:${x.due}:${when}`})});
+function maBell(){if(!maOn())return;const to=EMP.filter(e=>e.active&&aiAskSee(e,'maView')).map(e=>e.id);maDue().filter(x=>x.e||x.rec).forEach(x=>{const n=diffDays(x.due,TODAY);if(n>3)return;const when=n>0?'soon':n===0?'day':'over';bellPutAll(to,{kind:'other',ev:'ma_due',open:{k:'ma',tab:'cal'},text:tplFill('tgMaDue',{поставщик:x.t,сумма:x.rec&&!x.sum?'сумма по факту':x.rec&&x.rec.r.est?`примерно ${som(x.sum)}`:som(x.sum),дата:fmtD(x.due)}),key:`ma_due:${x.k}:${x.due}:${when}`})});
   const own=EMP.filter(e=>e.active&&aiAskSee(e,'payView')).map(e=>e.id);maPeople().forEach(p=>{const t=maTerm(p.id);if(t&&t.kind==='st'&&t.till&&diffDays(t.till,TODAY)<=7)bellPutAll(own,{kind:'other',ev:'ma_intern',open:{k:'ma',tab:'pay'},text:`Стажировка заканчивается ${fmtD(t.till)}: ${p.short}. Продлите её или примите на работу`,key:`ma_intern:${p.id}:${t.till}`})})}
 
 /* ── Движение денег: каждая строка — деньги на счёте фирмы ── */
@@ -185,11 +189,9 @@ function maWhy(m){const P=maProfit(m),L=maLedger().filter(x=>ym(x.d)===m),sum=f=
     ['Зарплата, взносы и налог: начислены и выплачены в разное время',pays.reduce((a,c)=>a+sum(x=>x.g==='exp:'+c)+ec(c),0)],['Счета поставщиков: расход одного месяца, деньги другого',maR2(L.filter(x=>x.e).reduce((a,x)=>a+x.sum,0))+maR2(Object.values(P.E).flat().filter(x=>x.e).reduce((a,x)=>a+x.sum,0))],
     ['Владелец вложил или забрал, займы',sum(x=>/^(own|loan)/.test(x.g))]].map(([t,v])=>({t,sum:maR2(v)}));const rest=maR2(cash-P.net-rows.reduce((a,x)=>a+x.sum,0));if(Math.abs(rest)>.01)rows.push({t:'Прочее',sum:rest});return {P,cash,rows}}
 /* ── Что есть и что должны ── */
-function maState(){const L=maLedger(),cl=CPS.filter(c=>c.feeDebt>0).map(c=>({t:c.name,x:'обслуживание',sum:c.feeDebt,go:{k:'cp',id:c.id,tab:'fee'}})),sv=SERVICES.filter(s=>!s.del&&s.amount-svcPaid(s)>0).map(s=>({t:(CPM[s.cp]||{}).name||'—',x:s.name,sum:maR2(s.amount-svcPaid(s))}));
-  const sup=MA.sups.map(s=>({t:s.name,sum:maSupDebt(s.id),over:maR2(maExps().filter(e=>e.sup===s.id&&maExpOver(e)).reduce((a,e)=>a+maExpLeft(e),0)),s})).filter(x=>x.sum>0),oth=maExps().filter(e=>!maSup(e.sup)&&maExpLeft(e)>0);if(oth.length)sup.push({t:'Без поставщика',sum:maR2(oth.reduce((a,e)=>a+maExpLeft(e),0)),over:0});
-  const pay=maR2(MA.sheets.filter(s=>s.st==='ok').reduce((a,s)=>a+s.rows.reduce((b,r)=>b+maLeft(r,s.m),0),0)),tax=maSum(maPayTax(),'left'),bon=feat('accounts')||SERVICES.length?maR2(EMP.reduce((a,e)=>a+Math.max(0,bonusSum(e.id).bal),0)):0,loan=maR2(MA.moves.filter(v=>!v.del).reduce((a,v)=>a+(v.kind==='loan+'?v.sum:v.kind==='loan-'?-v.sum:0),0)),feeAdv=maR2(CPS.reduce((a,c)=>a+(c.feeAdv||0),0)),supAdv=maR2(MA.sups.reduce((a,s)=>a+Math.max(0,maSupAdv(s.id)),0));
-  const has=[['Деньги фирмы на счетах и в кассе',maMoney(L)],['Должны клиенты за обслуживание',maSum(cl,'sum')],['Должны клиенты за разовые услуги',maSum(sv,'sum')],['Авансы поставщикам',supAdv]],owe=[['Поставщикам',maSum(sup,'sum')],['Сотрудникам по ведомостям',pay],['Налог и взносы с зарплаты',tax],['Бонусы сотрудникам',bon],['Авансы клиентов за обслуживание',feeAdv],['Займы',loan]];
-  return {cl,sv,sup,pay,tax,bon,loan,has,owe,hasT:maR2(has.reduce((a,x)=>a+x[1],0)),oweT:maR2(owe.reduce((a,x)=>a+x[1],0))}}
+function maState(){const L=maLedger(),X=maDebts(),S1=(side,g)=>maSum(X.filter(x=>x.side===side&&x.g===g),'sum');
+  const has=[['Деньги фирмы на счетах и в кассе',maMoney(L)],['Должны клиенты за обслуживание',S1(1,'Обслуживание')],['Должны клиенты за разовые услуги',S1(1,'Разовые услуги')],['Авансы поставщикам',S1(1,'Аванс поставщику')]],owe=[['Поставщикам',S1(-1,'Поставщики')],['Сотрудникам по ведомостям',S1(-1,'Зарплата')],['Налог и взносы с зарплаты',S1(-1,'Налог и взносы с зарплаты')],['Бонусы сотрудникам',S1(-1,'Бонусы')],['Авансы клиентов за обслуживание',S1(-1,'Аванс клиента')],['Займы',S1(-1,'Займы')]];
+  return {has,owe,hasT:maR2(has.reduce((a,x)=>a+x[1],0)),oweT:maR2(owe.reduce((a,x)=>a+x[1],0))}}
 // Прибыль по контрагентам: стоимость работы сотрудника делится поровну между контрагентами, за которых он отвечал
 function maByCp(m){const s=maSheet(m),cost={},cnt={},last=lastDay(m)>TODAY?TODAY:lastDay(m);if(s&&s.st==='ok')s.rows.forEach(r=>cost[r.emp]=r.cost);const P=maProfit(m),act=CPS.filter(c=>!noSvc(c)&&inService(c,m));act.forEach(c=>{const e=maRespAt(c,last);if(e)cnt[e]=(cnt[e]||0)+1});
   const ids=new Set([...act.map(c=>c.id),...P.I.filter(x=>x.cp).map(x=>x.cp)]);return [...ids].map(id=>{const c=CPM[id],inc=maR2(P.I.filter(x=>x.cp===id).reduce((a,x)=>a+x.sum,0)),e=maRespAt(c,last),w=act.includes(c)&&e&&cnt[e]?maR2((cost[e]||0)/cnt[e]):0;return {id,c,inc,w,net:maR2(inc-w),emp:e}}).sort((a,b)=>b.net-a.net)}
@@ -199,11 +201,11 @@ function maForecast(){const m=ym(TODAY),L=maLedger(),now=maMoney(L),got=maR2(L.f
 
 /* ── Закрытие периода: что ещё не готово ── */
 function maCloseNeed(m){const s=maSheet(m),e=lastDay(m),out=[];if(maInMonth(m).length&&(!s||s.st!=='ok'))out.push({t:`Зарплата за ${ymLabel(m)} не утверждена`,go:'pay'});
-  const un=maAccs().filter(a=>a.bank&&!MA.recs.some(r=>r.acc===a.id&&r.date>=e));if(un.length)out.push({t:`Не сверены на конец месяца: ${un.map(a=>a.name).join(', ')}`,go:'money'});
-  if(maNoAcc().some(x=>ym(x.d)===m))out.push({t:'Есть оплаты без счёта',go:'money'});if(feat('accounts')&&feat('taxpay')&&!CLOSED.has(m)&&OPS.some(o=>o.kind==='bonus'&&!o.del&&ym(o.date)===m))out.push({t:'Месяц по деньгам клиентов не закрыт: «Сотрудники» → «Бонусы»',go:'bonus'});
+  const un=maAccs().filter(a=>a.bank&&!MA.recs.some(r=>r.acc===a.id&&r.date>=e));if(un.length)out.push({t:`Не сверены на конец месяца: ${un.map(a=>a.name).join(', ')}`,go:'main'});
+  if(maNoAcc().some(x=>ym(x.d)===m))out.push({t:'Есть оплаты без счёта',go:'main'});if(feat('accounts')&&feat('taxpay')&&!CLOSED.has(m)&&OPS.some(o=>o.kind==='bonus'&&!o.del&&ym(o.date)===m))out.push({t:'Месяц по деньгам клиентов не закрыт: «Сотрудники» → «Бонусы»',go:'bonus'});
   if(m>=ym(TODAY))out.push({t:'Месяц ещё не закончился'});return out}
 // Месяц, с которым работают сейчас: самый ранний незакрытый прошлый, иначе текущий
 function maWorkM(){let m=ym(maStart());const c=ym(TODAY);while(m<c&&maShut(m))m=addMonths(m,1);return m>c?c:m}
 // «Месяц по шагам»: отмечается сам по данным
 function maSteps(m){const s=maSheet(m),st=maSheetSt(s),e=lastDay(m),tax=maPayTax().filter(x=>x.m===m),no=maInMonth(m).length===0;
-  return [{k:'rec',t:'Сверить счета',ok:maAccs().filter(a=>a.bank).every(a=>MA.recs.some(r=>r.acc===a.id&&r.date>=e)),tab:'money'},{k:'exp',t:'Записать расходы',ok:maExps().some(x=>x.month===m)&&!maRecDue().some(x=>x.m===m),tab:'exp'},{k:'calc',t:'Рассчитать зарплату',ok:!!s||no,tab:'pay'},{k:'ok',t:'Утвердить',ok:!!s&&s.st==='ok'||no,tab:'pay'},{k:'pay',t:'Выплатить',ok:st==='Выплачена'||no,tab:'pay'},{k:'tax',t:'Уплатить налог и взносы',ok:tax.length>0&&tax.every(x=>x.left<=0)&&st==='Выплачена'||no,tab:'exp'},{k:'close',t:'Закрыть период',ok:maShut(m),tab:'rep'}]}
+  return [{k:'rec',t:'Сверить счета',ok:maAccs().filter(a=>a.bank).every(a=>MA.recs.some(r=>r.acc===a.id&&r.date>=e)),tab:'main'},{k:'exp',t:'Записать расходы',ok:maExps().some(x=>x.month===m)&&!maRecDue().some(x=>x.m===m),tab:'cal'},{k:'calc',t:'Рассчитать зарплату',ok:!!s||no,tab:'pay'},{k:'ok',t:'Утвердить',ok:!!s&&s.st==='ok'||no,tab:'pay'},{k:'pay',t:'Выплатить',ok:st==='Выплачена'||no,tab:'pay'},{k:'tax',t:'Уплатить налог и взносы',ok:tax.length>0&&tax.every(x=>x.left<=0)&&st==='Выплачена'||no,tab:'cal'},{k:'close',t:'Закрыть период',ok:maShut(m),tab:'rep'}]}

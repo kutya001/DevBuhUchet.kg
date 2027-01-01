@@ -860,6 +860,11 @@ const t=(e.indicators||[]).find(x=>x.name==='ФОТ');
     ['tgMaSlip','tgMaDue'].forEach(k=>{if(R.messageTemplates&&R.messageTemplates[k]==null)R.messageTemplates[k]=r.messageTemplates[k];if(R.templateNotes&&R.templateNotes[k]==null)R.templateNotes[k]=r.templateNotes[k]});
     Object.entries(MGMT_UA).forEach(([id,ua])=>{const i=(R.kbArticles||[]).findIndex(x=>x.id===id),n=(r.kbArticles||[]).find(x=>x.id===id);if(n&&i>=0&&!mine(R.kbArticles[i])&&(R.kbArticles[i]._ua||null)===ua)R.kbArticles[i]=structuredClone(n)});
     if(U&&N)['mods','tabs','add','addItems','plates','boxes','ctabs','cards','rows','features'].forEach(k=>{U[k]=U[k]||{};Object.entries(N[k]||{}).forEach(([a,b])=>{if(U[k][a]==null)U[k][a]=structuredClone(b)})})}
+  // Новый вид модуля (v230): статьи, уроки, «Показать как» и подсказки v229 заменяются новыми, если их не менял администратор платформы
+  if(!db.meta.mgmt2702){db.meta.mgmt2702=1;const R=db.ref,U=R.kbUi,N=r.kbUi,mine=x=>x._ub&&x._ub!=='system';
+    [['kbArticles',x=>/^a_ma\d?$/.test(x.id)],['kbGroups',x=>x.id==='ma'],['kbSteps',x=>x.g==='ma'],['kbShows',x=>/^ma/.test(x.step)&&x.step!=='matrix']].forEach(([k,f])=>{const L=R[k]||(R[k]=[]);(r[k]||[]).filter(f).forEach((n,j,A)=>{const i=L.findIndex(x=>x.id===n.id);if(i>=0){if(!mine(L[i]))L[i]=structuredClone(n)}else{const p=j?L.findIndex(x=>x.id===A[j-1].id):-1;L.splice(p<0?L.length:p+1,0,structuredClone(n))}})});
+    {const n=(r.news||[]).find(x=>x.id==='v230'),i=(R.news||[]).findIndex(x=>x.id==='v230');if(n&&i>=0&&R.news[i].status==='Черновик'&&/^Черновик/.test(R.news[i].short))R.news[i]=structuredClone(n)}
+    if(U&&N){['tabs','rows'].forEach(k=>{if(U[k])['ma.money','ma.exp'].forEach(x=>delete U[k][x])});[['mods','ma'],['add','ma'],...Object.keys(N.tabs).filter(x=>x.startsWith('ma.')).map(x=>['tabs',x]),...Object.keys(N.rows).filter(x=>x.startsWith('ma.')).map(x=>['rows',x])].forEach(([k,x])=>{if(U[k])U[k][x]=N[k][x]})}}
   if(db.organization&&db.organization.payFirst==null)db.organization.payFirst=true;
   // Доработки 05.12.2026, П3 (ТЗ ed309): «Статус «В работе» у отчётов» включён, если такие отчёты уже есть; «Частичная оплата налога» — выключена
   if(db.organization&&db.organization.workSt==null)db.organization.workSt=(db.reports||[]).some(x=>x.status==='В работе'&&!x.superseded);
