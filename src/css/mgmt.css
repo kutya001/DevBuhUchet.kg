@@ -90,8 +90,13 @@ button.ma-go span.t2,button.ma-go b.t1{display:block;white-space:normal}
   table.ma-sh>tfoot>tr>td:first-child{grid-column:1/-1}
   table.ma-sh>tfoot>tr>td[data-l]::before{content:attr(data-l);display:block;font-size:12px;font-weight:600;color:var(--muted)}
 }
-.ma-clo .t2,.ma-clo .t2 .linkbtn{white-space:normal;text-align:left;overflow:visible}
-@media(max-width:767px){.ma-clo{flex-wrap:wrap}.ma-clo>.grow{flex:1 1 calc(100% - 64px)}.ma-clo>.btn{margin-left:auto}}
+.mc-c{cursor:default}
+.mc-c .t1,.mc-c .t2{white-space:normal;overflow:visible}
+label.mc-c{cursor:pointer}
+.mc-cs{gap:0}
+.mc-s{display:flex;flex-direction:column;gap:14px;min-width:0}
+.mc-s .box>.btn{align-self:flex-start}
+@media(max-width:767px){.mc-c{flex-wrap:wrap}.mc-c>.grow{flex:1 1 calc(100% - 64px)}.mc-c>.btn{margin-left:auto}}
 /* ═════ Версия 230: новый интерфейс ═════ */
 :root{--ma-in:#1a6fa8;--ma-out:#b5541c}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--ma-in:#3d9fd6;--ma-out:#d27a35}}

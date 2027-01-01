@@ -21,7 +21,9 @@ function maInit(){MA_LISTS.forEach(k=>{if(!Array.isArray(MA[k]))MA[k]=[]});MA_OB
   if(!MA.cats.length)MA.cats.push(...MA_CATS.map(([id,name,sys])=>({id,name,...(sys?{sys:1}:{})})));
   if(!MA.met)MA.met={salary:{on:1,v:40000},fee:{on:0,v:15},cp:{on:0,v:5000},rep:{on:0,v:300,by:{}},prem:{on:1}};if(!MA.tariff)MA.tariff='spino';
   // До v229 одна выплата была сразу на нескольких человек: теперь ведомость и по операции на каждого
-  if(MA.outs.some(o=>!o.pl)){const N=[];let n=MA.outs.reduce((a,x)=>Math.max(a,+String(x.id).slice(2)||0),0);MA.outs.forEach(o=>{if(o.pl){N.push(o);return}const au={_ub:o._ub,_cb:o._cb,_ua:o._ua,_ca:o._ca},p={id:maId(MA.pls,'pl'),m:o.m,kind:o.kind,acc:o.acc,date:o.date,rows:Object.entries(o.items).map(([emp,sum])=>({emp,sum})),...au,...(o.del?{del:o.del}:{})};MA.pls.push(p);Object.entries(o.items).forEach(([e,v],i)=>N.push({...o,id:i?'po'+(++n):o.id,items:{[e]:v},pl:p.id}))});MA.outs=N}}
+  if(MA.outs.some(o=>!o.pl)){const N=[];let n=MA.outs.reduce((a,x)=>Math.max(a,+String(x.id).slice(2)||0),0);MA.outs.forEach(o=>{if(o.pl){N.push(o);return}const au={_ub:o._ub,_cb:o._cb,_ua:o._ua,_ca:o._ca},p={id:maId(MA.pls,'pl'),m:o.m,kind:o.kind,acc:o.acc,date:o.date,rows:Object.entries(o.items).map(([emp,sum])=>({emp,sum})),...au,...(o.del?{del:o.del}:{})};MA.pls.push(p);Object.entries(o.items).forEach(([e,v],i)=>N.push({...o,id:i?'po'+(++n):o.id,items:{[e]:v},pl:p.id}))});MA.outs=N}
+  // Закрытие месяца — документ: один на месяц, прежние записи об открытии остаются в его истории
+  if(MA.closed.some(x=>!x.st)){const M={};MA.closed.forEach(x=>{const p=M[x.m]||(M[x.m]={m:x.m,hist:[]});if(x.hist)p.hist.push(...x.hist);else{p.hist.push({k:'ok',by:x.by,at:x.at});if(x.reopened)p.hist.push({k:'open',by:x.reBy||x.by,at:x.reopened,why:x.why||''})}Object.assign(p,{by:x.by,at:x.at,net:x.net,st:x.st||(x.reopened?'open':'ok'),_cb:p._cb||x._cb||x.by,_ca:p._ca||x._ca||x.at})});MA.closed=Object.values(M);MA.closed.forEach((x,i)=>x.id='cm'+(i+1))}}
 maInit();
 const maOn=()=>feat('mgmt'),maR2=n=>Math.round((+n||0)*100)/100;
 function maId(L,p){return p+(L.reduce((a,x)=>Math.max(a,+String(x.id).slice(p.length)||0),0)+1)}
@@ -35,7 +37,7 @@ const maCan=p=>maOn()&&can(p),maOwner=()=>!isAdmin()&&!!me()&&me().role==='owner
 const maNo=(p,t)=>{toast(t||`Нужно право «${aiPermName(p)}»`,'lock',true)};
 
 /* ── Закрытый период ── */
-const maShut=m=>MA.closed.some(x=>x.m===m&&!x.reopened);
+const maShut=m=>MA.closed.some(x=>x.m===m&&x.st==='ok');
 function maShutErr(d){if(!d)return '';const m=d.slice(0,7);return m<ym(maStart())?`Учёт ведётся с ${fmtD(maStart())}`:maShut(m)?`${ymLabel(m)[0].toUpperCase()+ymLabel(m).slice(1)} закрыт: записать нельзя`:''}
 const maDateErr=(d,fut)=>!d?'Укажите дату':!fut&&d>TODAY?'Дата не может быть позже сегодняшней':maShutErr(d);
 
@@ -211,13 +213,5 @@ function maByCp(m){const s=maSheet(m),cost={},cnt={},last=lastDay(m)>TODAY?TODAY
 function maForecast(){const m=ym(TODAY),L=maLedger(),now=maMoney(L),got=maR2(L.filter(x=>x.g==='fee'&&ym(x.d)===m).reduce((a,x)=>a+x.sum,0)),ch=maR2(CPS.reduce((a,c)=>a+(feeMonths(c).includes(m)?feeCharge(c,m):0),0)),due=maR2(maDue().filter(x=>x.due<=lastDay(m)).reduce((a,x)=>a+x.sum,0)),pm=addMonths(m,-1),ps=maSheet(pm),pay=ps&&ps.st==='ok'?maR2(ps.rows.reduce((a,r)=>a+maLeft(r,pm),0)):pm>=ym(maStart())?maSum(maBuild(pm),'net'):0;
   const exp=Math.max(0,maR2(ch-got));return {now,exp,due,pay,end:maR2(now+exp-due-pay)}}
 
-/* ── Закрытие периода: что ещё не готово ── */
-function maCloseNeed(m){const s=maSheet(m),e=lastDay(m),out=[];if(maInMonth(m).length&&(!s||s.st!=='ok'))out.push({t:`Зарплата за ${ymLabel(m)} не утверждена`,go:'pay'});if(s&&s.fix)out.push({t:`Исправление зарплаты за ${ymLabel(m)} не записано`,go:'pay'});
-  const un=maAccs().filter(a=>a.bank&&!MA.recs.some(r=>r.acc===a.id&&r.date>=e));if(un.length)out.push({t:`Не сверены на конец месяца: ${un.map(a=>a.name).join(', ')}`,go:'main'});
-  if(maNoAcc().some(x=>ym(x.d)===m))out.push({t:'Есть оплаты без счёта',go:'main'});if(feat('accounts')&&feat('taxpay')&&!CLOSED.has(m)&&OPS.some(o=>o.kind==='bonus'&&!o.del&&ym(o.date)===m))out.push({t:'Месяц по деньгам клиентов не закрыт: «Сотрудники» → «Бонусы»',go:'bonus'});
-  if(m>=ym(TODAY))out.push({t:'Месяц ещё не закончился'});return out}
 // Месяц, с которым работают сейчас: самый ранний незакрытый прошлый, иначе текущий
 function maWorkM(){let m=ym(maStart());const c=ym(TODAY);while(m<c&&maShut(m))m=addMonths(m,1);return m>c?c:m}
-// «Месяц по шагам»: отмечается сам по данным
-function maSteps(m){const s=maSheet(m),st=maSheetSt(s),e=lastDay(m),tax=maPayTax().filter(x=>x.m===m),no=maInMonth(m).length===0;
-  return [{k:'rec',t:'Сверить счета',ok:maAccs().filter(a=>a.bank).every(a=>MA.recs.some(r=>r.acc===a.id&&r.date>=e)),tab:'main'},{k:'exp',t:'Записать расходы',ok:maExps().some(x=>x.month===m)&&!maRecDue().some(x=>x.m===m),tab:'cal'},{k:'calc',t:'Рассчитать зарплату',ok:!!s||no,tab:'pay'},{k:'ok',t:'Утвердить',ok:!!s&&s.st==='ok'||no,tab:'pay'},{k:'pay',t:'Выплатить',ok:st==='Выплачена'||no,tab:'pay'},{k:'tax',t:'Уплатить налог и взносы',ok:tax.length>0&&tax.every(x=>x.left<=0)&&st==='Выплачена'||no,tab:'cal'},{k:'close',t:'Закрыть период',ok:maShut(m),tab:'rep'}]}
