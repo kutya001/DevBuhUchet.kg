@@ -25,7 +25,7 @@ const AI_ROW={
     run:r=>kSet(CPM[r.cp],IND.find(y=>y.id===r.ind),r.m,r.to,null,null,'ai'),open:r=>({k:'cp',id:r.cp,tab:'kpi'})},
   task:{head:['Задача','Контрагент','Исполнитель','Срок'],
     cells:r=>[r.title,r.cp?(CPM[r.cp]||{name:'—'}).name:'Без контрагента',empName(r.exec),fmtD(r.date)],
-    why:r=>!can('tasksCreate')?`Нет права «${aiPermName('tasksCreate')}»`:r.cp&&!visCps(false,'cps').some(c=>c.id===r.cp)?'Контрагент вам больше не доступен':mcDate(r.date),
+    why:r=>!can('tasksCreate')?`Нет права «${aiPermName('tasksCreate')}»`:r.cp&&!visCps(false,'cps').some(c=>c.id===r.cp)?'Контрагент вам больше не доступен':mcDate(r.date,'task'),
     run:r=>{const n=born({id:'t'+(TID++),by:S.me,status:'К выполнению',file:null,reason:'',created:TODAY,doneAt:null,comments:[],title:r.title,desc:r.desc||'',cat:'',cp:r.cp||null,proj:null,exec:r.exec,kind:'day',date:r.date,needFile:false,confirm:false});TASKS.push(n);r.t=n.id;log('t',n.id,'Задача поставлена');bellTask(n,'new',n.exec)},open:r=>r.t?{k:'task',id:r.t}:null},
   cmt:{head:['Задача','Комментарий'],
     cells:r=>[(TASKS.find(t=>t.id===r.t)||{title:'Задача удалена'}).title,r.text],

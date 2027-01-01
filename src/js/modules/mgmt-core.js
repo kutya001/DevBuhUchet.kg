@@ -37,9 +37,10 @@ const maCan=p=>maOn()&&can(p),maOwner=()=>!isAdmin()&&!!me()&&me().role==='owner
 const maNo=(p,t)=>{toast(t||`Нужно право «${aiPermName(p)}»`,'lock',true)};
 
 /* ── Закрытый период ── */
-const maShut=m=>MA.closed.some(x=>x.m===m&&x.st==='ok');
-function maShutErr(d){if(!d)return '';const m=d.slice(0,7);return m<ym(maStart())?`Учёт ведётся с ${fmtD(maStart())}`:maShut(m)?`${ymLabel(m)[0].toUpperCase()+ymLabel(m).slice(1)} закрыт: записать нельзя`:''}
-const maDateErr=(d,fut)=>!d?'Укажите дату':!fut&&d>TODAY?'Дата не может быть позже сегодняшней':maShutErr(d);
+// k — раздел (MC_ACC в mgmt-close.js): в закрытом месяце владелец может открыть доступ к разделу отдельно; без k — закрыт ли сам месяц
+const maShut=(m,k)=>MA.closed.some(x=>x.m===m&&x.st==='ok'&&!(k&&x.acc&&x.acc[k]));
+function maShutErr(d,k='ops'){if(!d)return '';const m=d.slice(0,7);return m<ym(maStart())?`Учёт ведётся с ${fmtD(maStart())}`:maShut(m,k)?`${ymLabel(m)[0].toUpperCase()+ymLabel(m).slice(1)} закрыт: записать нельзя`:''}
+const maDateErr=(d,fut,k)=>!d?'Укажите дату':!fut&&d>TODAY?'Дата не может быть позже сегодняшней':maShutErr(d,k);
 
 /* ── Счета фирмы: из реквизитов организации, наличные и «У владельца» ── */
 function maAccs(){return [...ORG.accounts.map(a=>({id:accKey(a),name:a.kind==='phone'?`Кошелёк ${rqNum(a)}`:rqProv(a),sub:a.kind==='phone'?'по номеру телефона':'р/с '+rqNum(a),icon:a.kind==='phone'?'phone':'landmark',bank:1,mainTax:a.mainTax})),{id:'cash',name:'Наличные',sub:'касса фирмы',icon:'coins'},{id:'owner',name:'У владельца',sub:'деньги фирмы на руках у владельца',icon:'user'}]}
@@ -125,12 +126,12 @@ const maBuild=m=>maInMonth(m).filter(p=>!((maCfg(m).off||[]).includes(p.id))).ma
 const maVer=(rows,m)=>{const s=JSON.stringify(rows.map(r=>[r.emp,r.gross,r.soc,r.tax,r.net,r.firm,r.top,maAdvOf(r,m)]));let h=7;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return (h>>>0).toString(36)};
 function maSheetSt(s){if(!s)return 'Не рассчитана';if(s.fix)return 'Исправляется';if(s.st!=='ok')return 'Черновик';const paid=maOuts(s.m,'pay').length,left=s.rows.reduce((a,r)=>a+maLeft(r,s.m),0);return left<=.004?'Выплачена':paid?'Выплачена частично':'Утверждена'}
 const MA_ST={'Не рассчитана':['gray','circle'],'Черновик':['gray','edit'],'Исправляется':['yellow','edit'],'Утверждена':['blue','check'],'Выплачена частично':['yellow','half'],'Выплачена':['green','ok'],'Не оплачен':['gray','circle'],'Оплачен частично':['yellow','half'],'Оплачен':['green','ok'],'Просрочен':['red','alert']};
-function maSheetWhy(m){return m<ym(maStart())?`Учёт ведётся с ${fmtD(maStart())}`:m>ym(TODAY)?'Месяц ещё не начался':maShut(m)?`${ymLabel(m)} закрыт`:!maInMonth(m).length?'Ни у кого не заполнены условия оплаты':''}
+function maSheetWhy(m){return m<ym(maStart())?`Учёт ведётся с ${fmtD(maStart())}`:m>ym(TODAY)?'Месяц ещё не начался':maShut(m,'pay')?`${ymLabel(m)} закрыт`:!maInMonth(m).length?'Ни у кого не заполнены условия оплаты':''}
 function maCalcSave(m){let s=maSheet(m);if(s&&s.st==='ok'&&!s.fix)return s;const rows=maBuild(m);if(s&&s.fix){s.fix.rows=rows;s.calc=nowStamp();return s}if(!s){s=born({id:maId(MA.sheets,'sh'),m,st:'draft',rows});MA.sheets.push(s)}else{s.rows=rows;touch(s)}s.calc=nowStamp();maLog(s.id,`Ведомость за ${ymLabel(m)} рассчитана: начислено ${som(maSum(rows,'gross'))}, сотрудников ${rows.length}`,1);return s}
 // Документ месяца можно менять: черновик или исправление. Премия, отпуск и табель сразу попадают в него
 const maRecalc=(...M)=>[...new Set(M)].forEach(m=>{const s=maSheet(m);if(s&&(s.st!=='ok'||s.fix)&&!maSheetWhy(m))maCalcSave(m)});
-const maLocked=m=>{const s=maSheet(m);return maShut(m)||!!s&&s.st==='ok'&&!s.fix};
-const maLockErr=m=>maShutErr(m+'-01')||(maLocked(m)?`Документ за ${ymLabel(m)} утверждён: откройте его и нажмите «Исправить»`:'');
+const maLocked=m=>{const s=maSheet(m);return maShut(m,'pay')||!!s&&s.st==='ok'&&!s.fix};
+const maLockErr=m=>maShutErr(m+'-01','pay')||(maLocked(m)?`Документ за ${ymLabel(m)} утверждён: откройте его и нажмите «Исправить»`:'');
 function maApprove(s){if(s.fix)return maFixDone(s);s.st='ok';s.okAt=nowStamp();s.okBy=S.me;touch(s);maLog(s.id,`Ведомость за ${ymLabel(s.m)} утверждена: на руки ${som(maSum(s.rows,'net'))}`,1);
   s.rows.forEach(r=>{const e=EM[r.emp];if(!e)return;const text=tplFill('tgMaSlip',{месяц:ymLabel(s.m)});bellPut(r.emp,{kind:'other',ev:'ma_slip',open:{k:'profile'},text,key:`ma_slip:${s.m}:${s.okAt}`});tgSvc(e,'Расчётный листок готов')})}
 // Каждому человеку — своя операция; pl — ведомость, без неё (выплата через ИИ) ведомость создаётся сразу
@@ -166,10 +167,10 @@ function maBell(){if(!maOn())return;const to=EMP.filter(e=>e.active&&aiAskSee(e,
 /* ── Движение денег: каждая строка — деньги на счёте фирмы ── */
 const MA_MV={tr:'Перевод между счетами','own+':'Вложил владелец','own-':'Забрал владелец','loan+':'Займ получен','loan-':'Займ возвращён',inc:'Прочий доход'};
 function maLedger(){const s0=maStart(),L=[],add=(d,acc,sum,g,t,o)=>{if(d>=s0&&sum)L.push(Object.assign({d,acc,sum:maR2(sum),g,t},o))};const cn=id=>(CPM[id]||{name:'—'}).name;
-  FEEPAYS.forEach(f=>{if(!f.del)add(f.date,maFeeAcc(f),f.back?-f.amount:f.amount,'fee',cn(f.cp)+(f.back?' · возврат аванса':''),{cp:f.cp,go:{k:'cp',id:f.cp,tab:'fee'}})});
+  FEEPAYS.forEach(f=>{if(!f.del)add(f.date,maFeeAcc(f),f.back?-f.amount:f.amount,'fee',cn(f.cp)+(f.back?' · возврат аванса':''),{cp:f.cp,f,go:{k:'cp',id:f.cp,tab:'fee'}})});
   SERVICES.forEach(s=>{if(!s.del)(s.pays||[]).forEach(p=>{if(!p.del)add(p.date,p.acc||'',p.back?-p.amount:p.amount,'svc',`${s.name} · ${cn(s.cp)}`,{cp:s.cp,pay:p,own:s,ent:'s'})})});
   PROJECTS.forEach(s=>{if(!s.del)(s.pays||[]).forEach(p=>{if(!p.del)add(p.date,p.acc||'',p.back?-p.amount:p.amount,'proj',`${s.name} · ${cn(s.cp)}`,{cp:s.cp,pay:p,own:s,ent:'p'})})});
-  maExps().forEach(e=>(e.pays||[]).forEach(p=>{if(!p.del&&p.acc!=='adv')add(p.date,p.acc,-p.sum,'exp:'+e.cat,[maCat(e.cat).name,(maSup(e.sup)||{}).name,e.note].filter(Boolean).join(' · '),{e})}));
+  maExps().forEach(e=>(e.pays||[]).forEach(p=>{if(!p.del&&p.acc!=='adv')add(p.date,p.acc,-p.sum,'exp:'+e.cat,[maCat(e.cat).name,(maSup(e.sup)||{}).name,e.note].filter(Boolean).join(' · '),{e,p})}));
   MA.moves.forEach(v=>{if(v.del)return;const t=MA_MV[v.kind]+(v.note?' · '+v.note:'');if(v.kind==='tr'){add(v.date,v.from,-v.sum,'tr',`${t} → ${maAcc(v.to).name}`,{v});add(v.date,v.to,v.sum,'tr',`${t} ← ${maAcc(v.from).name}`,{v});if(v.fee)add(v.date,v.from,-v.fee,'exp:bank','Комиссия за перевод',{v})}
     else add(v.date,v.acc,/-$/.test(v.kind)?-v.sum:v.sum,v.kind,t,{v})});
   // Каждая выплата — своя строка с именем; кто не видит зарплату, видит одну сумму на ведомость

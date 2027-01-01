@@ -152,7 +152,7 @@ function taskDlg(t,pre){if(t&&mcNo(mcTask(t)))return;const e=t||Object.assign({}
       $('#tk-ok',el).onclick=()=>{const title=val(el,'tk-title');if(!setErr(el,'tk-title',title?'':'Введите название'))return;
         const cp=st.scope==='cp'?+val(el,'tk-cp')||null:null;if(st.scope==='cp'&&!setErr(el,'tk-cp',cp?'':'Выберите контрагента'))return;
         const proj=st.scope==='cp'&&$('#tk-proj',el)?val(el,'tk-proj')||null:null;
-        const date=st.kind==='day'?val(el,'tk-date'):lastDay(val(el,'tk-month'));if(!setErr(el,st.kind==='day'?'tk-date':'tk-month',date?mcDate(date):'Укажите дату'))return;
+        const date=st.kind==='day'?val(el,'tk-date'):lastDay(val(el,'tk-month'));if(!setErr(el,st.kind==='day'?'tk-date':'tk-month',date?mcDate(date,'task'):'Укажите дату'))return;
         const o={title,desc:val(el,'tk-desc'),cat:val(el,'tk-cat'),cp,proj,exec:val(el,'tk-exec'),kind:st.kind,date,needFile:$('#tk-file',el).checked,confirm:$('#tk-conf',el).disabled?!!(t&&t.confirm):$('#tk-conf',el).checked};
         const ruleCh=!!s0&&JSON.stringify(st.rep)!==JSON.stringify(s0.rule);
         if(!t){let ser=null;const d0=date;if(st.rep){ser=tsNew(o,st.rep,date);const d=tsNext(ser,maxIso(date,TODAY));if(!d)return toast('По правилу повтора нет ни одной даты: проверьте «Окончание»','alert',true);o.date=d}
