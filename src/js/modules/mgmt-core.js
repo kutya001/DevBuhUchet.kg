@@ -137,9 +137,9 @@ function maPay(m,kind,items,acc,date,pl){const L=Object.entries(items),t=maR2(L.
 
 /* ── Налог и взносы с зарплаты к уплате: взносы — после утверждения, налог — после выплаты; срок 20-е число следующего месяца ── */
 function maPayTax(){const out=[];MA.sheets.filter(s=>s.st==='ok').forEach(s=>{const due=m=>shiftWork(addMonths(m,1)+'-20'),paid=k=>maR2(MA.taxp.filter(x=>x.m===s.m&&x.kind===k&&!x.del).reduce((a,x)=>a+x.sum,0));
-    const soc=maR2(maSum(s.rows,'soc')+maSum(s.rows,'firm'));if(soc>0)out.push({k:'soc',m:s.m,t:`Взносы в Соцфонд за ${ymLabel(s.m)}`,sum:soc,left:maR2(soc-paid('soc')),due:due(s.m)});
+    const soc=maR2(maSum(s.rows,'soc')+maSum(s.rows,'firm'));if(soc>0||paid('soc')>0)out.push({k:'soc',m:s.m,t:`Взносы в Соцфонд за ${ymLabel(s.m)}`,sum:soc,left:maR2(soc-paid('soc')),due:due(s.m)});
     let tax=0,last='';s.rows.forEach(r=>{const got=maGot(r.emp,s.m),all=r.net>0?Math.min(1,got/r.net):0;tax+=(r.tax+r.top)*all});maOuts(s.m).forEach(o=>{if(o.date>last)last=o.date});tax=maR2(tax);
-    if(tax>0)out.push({k:'tax',m:s.m,t:`Подоходный налог за ${ymLabel(s.m)}`,sum:tax,left:maR2(tax-paid('tax')),due:due(last.slice(0,7)||s.m)})});return out}
+    if(tax>0||paid('tax')>0)out.push({k:'tax',m:s.m,t:`Подоходный налог за ${ymLabel(s.m)}`,sum:tax,left:maR2(tax-paid('tax')),due:due(last.slice(0,7)||s.m)})});return out}
 
 /* ── Расходы и долги поставщикам ── */
 const maExps=()=>MA.exps.filter(e=>!e.del);
@@ -202,7 +202,7 @@ function maWhy(m){const P=maProfit(m),L=maLedger().filter(x=>ym(x.d)===m),sum=f=
     ['Владелец вложил или забрал, займы',sum(x=>/^(own|loan)/.test(x.g))]].map(([t,v])=>({t,sum:maR2(v)}));const rest=maR2(cash-P.net-rows.reduce((a,x)=>a+x.sum,0));if(Math.abs(rest)>.01)rows.push({t:'Прочее',sum:rest});return {P,cash,rows}}
 /* ── Что есть и что должны ── */
 function maState(){const L=maLedger(),X=maDebts(),S1=(side,g)=>maSum(X.filter(x=>x.side===side&&x.g===g),'sum');
-  const has=[['Деньги фирмы на счетах и в кассе',maMoney(L)],['Должны клиенты за обслуживание',S1(1,'Обслуживание')],['Должны клиенты за разовые услуги',S1(1,'Разовые услуги')],['Авансы поставщикам',S1(1,'Аванс поставщику')]],owe=[['Поставщикам',S1(-1,'Поставщики')],['Сотрудникам по ведомостям',S1(-1,'Зарплата')],['Налог и взносы с зарплаты',S1(-1,'Налог и взносы с зарплаты')],['Бонусы сотрудникам',S1(-1,'Бонусы')],['Авансы клиентов за обслуживание',S1(-1,'Аванс клиента')],['Займы',S1(-1,'Займы')]];
+  const has=[['Деньги фирмы на счетах и в кассе',maMoney(L)],['Должны клиенты за обслуживание',S1(1,'Обслуживание')],['Должны клиенты за разовые услуги',S1(1,'Разовые услуги')],['Авансы поставщикам',S1(1,'Аванс поставщику')],['Переплата налога и взносов',S1(1,'Переплата налога и взносов')],['Лишнее сотрудникам, вычтется из зарплаты',S1(1,'Переплата зарплаты')]],owe=[['Поставщикам',S1(-1,'Поставщики')],['Сотрудникам по ведомостям',S1(-1,'Зарплата')],['Налог и взносы с зарплаты',S1(-1,'Налог и взносы с зарплаты')],['Бонусы сотрудникам',S1(-1,'Бонусы')],['Авансы клиентов за обслуживание',S1(-1,'Аванс клиента')],['Займы',S1(-1,'Займы')]];
   return {has,owe,hasT:maR2(has.reduce((a,x)=>a+x[1],0)),oweT:maR2(owe.reduce((a,x)=>a+x[1],0))}}
 // Прибыль по контрагентам: стоимость работы сотрудника делится поровну между контрагентами, за которых он отвечал
 function maByCp(m){const s=maSheet(m),cost={},cnt={},last=lastDay(m)>TODAY?TODAY:lastDay(m);if(s&&s.st==='ok')s.rows.forEach(r=>cost[r.emp]=r.cost);const P=maProfit(m),act=CPS.filter(c=>!noSvc(c)&&inService(c,m));act.forEach(c=>{const e=maRespAt(c,last);if(e)cnt[e]=(cnt[e]||0)+1});
