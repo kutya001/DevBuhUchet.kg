@@ -8,6 +8,10 @@ const mcWhy=m=>m&&maOn()&&maShut(m)?`${maCap(ymLabel(m))} закрыт. Откр
 const mcNo=w=>{if(w)toast(w,'lock',true);return !!w};
 const mcDate=d=>d?mcWhy(ym(d)):'';
 const mcRep=r=>r&&!r.superseded?mcDate(r.due):'';
+// Отказ органа может прийти после закрытия: «Орган не принял» и повторная сдача в закрытом месяце разрешены, суммы остаются закрытыми (решение заказчика 01.01.2027)
+const mcRej=(r,to)=>!!mcRep(r)&&(to==='Требует исправления'?r.status==='Сдан':to==='Сдан'&&r.status==='Требует исправления');
+const mcSum=r=>mcRep(r)&&r.sum!=null?mcRep(r):'';
+const mcTag=r=>mcRep(r)?' (месяц закрыт)':'';
 const mcTaskD=t=>t.date||t.doneAt||'';
 const mcTask=t=>t?mcDate(mcTaskD(t)):'';
 // Внесённое до закрытия не меняется; пустой показатель можно внести и после: данные за месяц часто приходят к сроку отчёта

@@ -85,7 +85,7 @@ const aiAll=id=>REPORTS.find(x=>x.id===id),aiRepNm=x=>x?`${repTitle(x)}, ${x.phu
 const aiPickF=(o,ks)=>Object.fromEntries(ks.map(k=>[k,o&&o[k]!=null?structuredClone(o[k]):null]));
 const aiPut=(o,s)=>Object.entries(s).forEach(([k,v])=>{if(v==null&&['lines','naWhy','_paused','benDates','dueManual','overSelf'].includes(k))delete o[k];else o[k]=structuredClone(v)});
 const aiRepSee=r=>{const x=aiAll(r.r);return !!x&&visReports().includes(x)},aiCpSee=r=>{const c=CPM[r.cp];return !!c&&visCps(false,'cps').includes(c)};
-const aiRepWhy=r=>!aiRepSee(r)?'Отчёт вам больше не доступен':(CPM[aiAll(r.r).cp]||{}).archived?'Контрагент в архиве':mcRep(aiAll(r.r));
+const aiRepWhy=(r,to)=>!aiRepSee(r)?'Отчёт вам больше не доступен':(CPM[aiAll(r.r).cp]||{}).archived?'Контрагент в архиве':mcRej(aiAll(r.r),to)?'':mcRep(aiAll(r.r));
 const aiCpWhy=r=>!aiCpSee(r)?'Контрагент вам больше не доступен':'';
 const REP_ST=['status','subDate','subAt','subBy','confAt','confBy','confNote','fixWhy','fixBy','fixAt','naWhy','_paused'],AI_BK='отменено изменение ИИ';
 const aiRepBack=(ks,txt)=>(r,why)=>{const x=aiAll(r.r),o=aiPickF(x,ks);aiPut(x,r.u0);log('r',x.id,txt(o,x,why),x.cp)};
@@ -134,10 +134,10 @@ Object.assign(AI_ROW,{
     // Что будет с долгом — до «Принять», как в окне «Новая ставка»
     hint:p=>p.rows.filter(r=>CPM[r.cp]&&!r.ok).map(r=>{const c=CPM[r.cp],I=feeImpact(c,x=>feeRateMut(x,{n:r.to.n,per:r.to.per,from:r.from})),nx=c.tariffs.filter(t=>t.from>r.from).sort((a,b)=>a.from<b.from?-1:1)[0];return `${c.name}: долг за обслуживание ${feeR2(I.d1-I.d0)?`${som(I.d0)} → ${som(I.d1)}`:'не изменится'}.${nx?` С ${ymG(nx.from)} остаётся ставка ${som(nx.amount)}.`:''}`}).join('\n'),open:r=>({k:'cp',id:r.cp,tab:'fee'})},
   rep_work:{head:['Контрагент','Отчёт','Было','Станет'],cells:r=>{const x=aiAll(r.r);return [x?aiCpNm(x.cp):'—',aiRepNm(x),r.was,r.to]},
-    why:r=>{const w=aiRepWhy(r);if(w)return w;const x=aiAll(r.r);return x.status!==r.was?`изменилось: сейчас «${x.status}»`:r.to==='В работе'?repWorkOn()?r.was!=='К сдаче'?'Взять в работу можно только из «К сдаче»':'':'Статус «В работе» выключен в учётной политике':r.was!=='Сдан'?'«Требует исправления» ставится сданному отчёту':''},
-    see:aiRepSee,snap:r=>aiPickF(aiAll(r.r),REP_ST),run:r=>{const x=aiAll(r.r);x.status=r.to;log('r',x.id,`Статус: ${r.was} → ${r.to}`,x.cp)},back:aiStBack,open:r=>({k:'report',id:r.r})},
+    why:r=>{const w=aiRepWhy(r,r.to);if(w)return w;const x=aiAll(r.r);return x.status!==r.was?`изменилось: сейчас «${x.status}»`:r.to==='В работе'?repWorkOn()?r.was!=='К сдаче'?'Взять в работу можно только из «К сдаче»':'':'Статус «В работе» выключен в учётной политике':r.was!=='Сдан'?'«Требует исправления» ставится сданному отчёту':''},
+    see:aiRepSee,snap:r=>aiPickF(aiAll(r.r),REP_ST),run:r=>{const x=aiAll(r.r);x.status=r.to;log('r',x.id,`Статус: ${r.was} → ${r.to}${mcTag(x)}`,x.cp)},back:aiStBack,open:r=>({k:'report',id:r.r})},
   rep_done:{head:['Контрагент','Отчёт','Дата сдачи','Сумма к уплате'],cells:r=>{const x=aiAll(r.r),s=x&&(x.sum??r.sum);return [x?aiCpNm(x.cp):'—',aiRepNm(x),fmtD(r.d),!x||!tR(x).sum?'без суммы':aiMoney(s)]},
-    why:r=>{const w=aiRepWhy(r);if(w)return w;const x=aiAll(r.r);return !OPEN.has(x.status)?`Отчёт уже в статусе «${x.status}»`:tR(x).payOnly?'Этот вид только оплачивается':r.d>TODAY?'Дата сдачи позже сегодняшней':subNeedPay(x)?subPayWhy(x):''},
+    why:r=>{const w=aiRepWhy(r,'Сдан');if(w)return w;const x=aiAll(r.r);return !OPEN.has(x.status)?`Отчёт уже в статусе «${x.status}»`:tR(x).payOnly?'Этот вид только оплачивается':r.d>TODAY?'Дата сдачи позже сегодняшней':subNeedPay(x)?subPayWhy(x):''},
     // Файл, сумма или возврат переплаты: сдают в обычном окне, дата и сумма уже стоят
     need:r=>{const x=aiAll(r.r),w=needF(x)?'нужен файл или квитанция':subNoSum(x)||tR(x).sum&&x.sum==null?'нужна сумма к уплате':x.ver&&x.paid>(x.sum||0)?'возврат переплаты проверяете вы':'';return w?{t:'Открыть отчёт',w}:null},
     form:(p,r,end)=>{const x=aiAll(r.r),n=HIST.length;r.u0=AI_ROW.rep_done.snap(r);submitDlg([x],()=>{if(x.status!=='Сдан')return;HIST.slice(n).forEach(h=>{if(h.ent==='r'&&h.id===x.id)h.via='ai'});end()},{d:r.d,sum:r.sum})},
