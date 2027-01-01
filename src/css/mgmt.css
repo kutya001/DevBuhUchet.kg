@@ -1,0 +1,84 @@
+/* Управленческий учёт и зарплата (доработки 01.01.2027) */
+.ma-top{align-items:center}
+#ma-r,#ma-x{display:flex;flex-direction:column;gap:14px;min-width:0}
+.ma-segr{align-items:center;gap:8px;flex-wrap:wrap}
+.ma-segr .ma-scr{flex:0 1 auto;min-width:0;overflow:visible}
+.ma-segr .ma-scr .seg{flex-wrap:wrap;overflow:visible}
+.ma-segr .seg{max-width:100%;overflow-x:auto;scrollbar-width:none}
+.ma-segr .seg::-webkit-scrollbar{display:none}
+.ma-segr .seg button{white-space:nowrap;flex:none}
+.ma-msel{width:auto;min-width:160px}
+/* «Месяц по шагам» */
+.ma-sl{display:flex;gap:6px;flex-wrap:wrap}
+.ma-s{display:inline-flex;align-items:center;gap:7px;padding:6px 11px 6px 7px;border:1px solid var(--border);border-radius:999px;background:var(--raised);color:var(--muted);font-size:12.5px;cursor:pointer;transition:background var(--t-fast),border-color var(--t-fast)}
+.ma-s:hover{background:var(--btn-hover);border-color:var(--border-strong)}
+.ma-s i{font-style:normal;font-size:11px;font-weight:650;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--label-bg);color:var(--label);flex:none}
+.ma-s.ok i{background:var(--green-bg);color:var(--green)}
+.ma-s.on{border-color:var(--accent);color:var(--text);font-weight:600}
+.ma-s.on i{background:var(--accent);color:var(--on-accent)}
+/* Счета фирмы */
+.ma-accs{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.ma-acc{border:1px solid var(--border);border-radius:var(--r-m);padding:11px 12px;background:var(--raised);display:flex;flex-direction:column;gap:8px;min-width:0}
+.ma-b{font-size:19px;font-weight:650}
+/* Итоги строкой: слева название, справа сумма */
+.ma-t{display:flex;justify-content:space-between;gap:14px;align-items:baseline;padding:5px 0;border-bottom:1px solid var(--border)}
+.ma-t:last-of-type{border-bottom:0}
+.ma-t b{white-space:nowrap}
+.ma-t.sum{font-size:15px;font-weight:650;border-top:1px solid var(--border-strong);border-bottom:0;margin-top:2px;padding-top:8px}
+.ma-t.red b{color:var(--red)}
+.ma-t.green b{color:var(--green)}
+/* Таблицы отчётов и ведомость */
+.ma-scr{overflow-x:auto}
+.ma-rt td,.ma-rt th,.ma-sh td,.ma-sh th{white-space:nowrap}
+.ma-rt td:first-child,.ma-sh td:first-child{white-space:normal;min-width:170px}
+.ma-rt tr.clk:hover td{background:var(--row-hover)}
+.ma-sub td{font-weight:650;border-top:1px solid var(--border-strong);background:var(--pane-alt)}
+.ma-b1 td{font-weight:700;border-top:1px solid var(--border-strong)}
+.ma-sh tfoot td,.ma-sh tr:last-child td{font-weight:600}
+.ma-acc.cl{background:var(--yellow-bg);border-style:dashed}
+.ma-ait{width:100%}
+.ma-ait td:not(:first-child){white-space:nowrap}
+.ma-why{display:flex;flex-direction:column}
+.ma-l{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;padding:7px 0;border-bottom:1px solid var(--border)}
+.ma-l:last-child{border-bottom:0}
+.ma-l>b{white-space:nowrap}
+.ma-det{margin-top:8px}
+.ma-det>summary{display:flex;gap:10px;justify-content:space-between;cursor:pointer;color:var(--link);font-weight:550;padding:6px 0}
+.ma-c2{align-items:start}
+.ma-3{display:grid;max-width:420px}
+/* План расходов */
+.ma-pl{display:grid;gap:10px}
+.ma-pp{display:grid;gap:5px}
+.ma-pp .bar i.over{background:var(--red)}
+/* Методы начисления */
+.ma-met{border:1px solid var(--border);border-radius:var(--r-m);padding:10px 12px;background:var(--raised);display:grid;gap:8px;margin-bottom:8px}
+.ma-met.on{border-color:var(--accent)}
+.ma-due,.ma-go{cursor:pointer}
+button.ma-go{width:100%;border:0;border-bottom:1px solid var(--border);background:none;color:inherit;font:inherit;text-align:left}
+button.ma-go:last-child{border-bottom:0}
+button.ma-go:hover{background:var(--row-hover)}
+button.ma-go span.t2,button.ma-go b.t1{display:block;white-space:normal}
+.ma-wz{display:flex;gap:6px;margin-bottom:12px;align-items:center}
+.ma-wz button{width:28px;height:28px;border-radius:50%;border:1px solid var(--border);background:var(--raised);color:var(--muted);font-size:12px;font-weight:600;cursor:pointer;display:grid;place-items:center;flex:none;padding:0}
+.ma-wz .ok{background:var(--green-bg);color:var(--green);border-color:transparent}
+.ma-wz .on{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.ma-wr{white-space:normal}
+.ma-wrap{flex-wrap:wrap;gap:6px}
+.ma-in{min-width:0}
+@media(max-width:767px){
+  .ma-top .hint{flex-basis:100%}
+  .ma-sl{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -4px;padding:0 4px}
+  .ma-sl::-webkit-scrollbar{display:none}
+  .ma-s{flex:none;min-height:44px}
+  .ma-accs{grid-template-columns:1fr}
+  .ma-segr .grow{display:none}
+  .ma-segr .ma-scr{flex-basis:100%;overflow-x:auto;scrollbar-width:none}
+  .ma-segr .ma-scr .seg{flex-wrap:nowrap;max-width:none;width:max-content}
+  .ma-msel{width:100%}
+  .ma-ait td,.ma-ait th{padding:7px 3px;font-size:11.5px}
+  .ma-ait th{font-size:10px}
+  .ma-due{flex-wrap:wrap}
+  .ma-due>.grow{flex:1 1 calc(100% - 64px)}
+  .ma-due>b{margin-left:auto}
+  .ma-due .t1{white-space:normal}
+}

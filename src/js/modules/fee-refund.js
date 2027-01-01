@@ -27,4 +27,4 @@ function feeBackDlg(c){if(!feeBackOk(c))return;const ps=FEEPAYS.filter(f=>f.cp==
 const svcBackOk=s=>can('projects')&&!s.del&&svcPaid(s)>0.001;
 function svcBackDlg(s){const got=feeR2(svcPaid(s));if(!svcBackOk(s))return;
   refundDlg({title:'Возврат по услуге',sub:`${esc(s.name)} · ${esc(CPM[s.cp].name)}`,max:got,hint:`Получено по услуге: ${som(got)}`,maxMsg:`Не больше полученного: ${som(got)}`,accs:[['org','Счёт организации']],acc:'org',cp:s.cp,
-    run:(x,lk)=>{x.files.forEach(n=>FUP.add(n));const p={id:s.id+'p'+(s.pays.length+1),back:true,amount:x.amount,date:x.date,note:x.note,by:S.me,_ca:nowStamp(),files:x.files};s.pays.push(p);log('s',s.id,`Возврат по услуге ${som(x.amount)}. Причина: ${x.note}`,s.cp,{sub:p.id});fPickSave(p,lk,'s',s.id,s.cp,p.id)}})}
+    run:(x,lk)=>{x.files.forEach(n=>FUP.add(n));const p={id:s.id+'p'+(s.pays.length+1),back:true,amount:x.amount,date:x.date,note:x.note,by:S.me,_ca:nowStamp(),files:x.files,...maBackAcc(s)};s.pays.push(p);log('s',s.id,`Возврат по услуге ${som(x.amount)}. Причина: ${x.note}`,s.cp,{sub:p.id});fPickSave(p,lk,'s',s.id,s.cp,p.id)}})}

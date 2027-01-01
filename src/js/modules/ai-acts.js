@@ -22,7 +22,7 @@ const AI_ACTS=[
   {id:'tasks',g:'Остальное',t:'Создать задачу',sec:'tasks',perm:['tasksCreate'],i:'task'},
   {id:'comments',g:'Остальное',t:'Добавить комментарий к задаче',sec:'tasks',perm:[],i:'chat'},
   {id:'message',g:'Остальное',t:'Написать сообщение клиенту',sec:'msg',perm:['cpPage'],two:1,i:'tg'}];
-const AI_AM=Object.fromEntries(AI_ACTS.map(a=>[a.id,a])),AI_NEVER='приём и оплата денег, удаление, архив, права и настройки, подтверждение сдачи за другого сотрудника';
+const AI_AM=Object.fromEntries(AI_ACTS.map(a=>[a.id,a])),AI_NEVER='приём и оплата денег клиентов, условия оплаты сотрудников, удаление, архив, права и настройки, подтверждение сдачи за другого сотрудника';
 Object.assign(AI_KIND.sum,{act:'rep_sum'});Object.assign(AI_KIND.kpi,{act:'kpi'});Object.assign(AI_KIND.task,{act:'tasks'});Object.assign(AI_KIND.cmt,{act:'comments'});Object.assign(AI_KIND.msg,{act:'message'});
 Object.entries({cp_new:'Новые контрагенты',cp_edit:'Данные контрагента',cp_tax:'Режим, статусы и ГКЭД',cp_resp:'Ответственный за контрагента',cp_types:'Виды отчётов контрагента',cp_pause:'Обслуживание контрагента',cp_fee:'Стоимость обслуживания',rep_work:'Статус отчёта',rep_done:'Отметка «Сдан»',rep_none:'Отметка «Не требуется»',rep_due:'Срок отчёта',rep_resp:'Ответственный за отчёт',rep_make:'Новый отчёт'})
   .forEach(([k,t])=>AI_KIND[k]={t,i:AI_AM[k].i,sec:AI_AM[k].sec,act:k});
