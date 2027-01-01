@@ -5,11 +5,12 @@
    DB.mgmt: since — «Вести учёт с» (первое число месяца); done — пройденные шаги настройки; tariff — тариф Соцфонда фирмы; met — методы начисления с обычными суммами;
    acc0 — остатки счетов на дату начала; cats — статьи; sups — поставщики; exps — расходы (pays — оплаты, due — «Ещё не оплачен», old — долг до начала учёта, spread — на сколько месяцев);
    recur — повторяющиеся и разовые плановые платежи (поля — в mgmt-plan.js); moves — переводы, вложения, займы, прочий доход; workers — работники без входа; terms — условия оплаты с датой «Действует с»;
-   ytd — начислено и удержано с начала года; sheets — ведомости; outs — авансы и выплаты; taxp — оплаты налога и взносов; abs — отсутствия; prems — премии;
+   ytd — начислено и удержано с начала года; sheets — документы начисления (fix — исправление утверждённого: пока его не записали, действует прежний расчёт);
+   pls — ведомости на выплату: rows — кому и сколько; outs — сами выплаты, каждая на одного человека и отдельной операцией (pl — ведомость); taxp — оплаты налога и взносов; abs — отсутствия; prems — премии и корректировки (corr);
    resp — журнал ответственных; recs — сверки; closed — закрытые периоды; plan — план по статьям; vac — начальный остаток отпуска и средний заработок; fired — увольнения;
    tabs — поправки табеля: месяц → сотрудник → день → часы; payDay — день выплаты зарплаты; у ведомости cfg — кого и какие методы в этом документе не считать */
 const MA=DB.mgmt;
-const MA_LISTS=['cats','sups','exps','recur','moves','workers','terms','sheets','outs','taxp','abs','prems','resp','recs','closed'];
+const MA_LISTS=['pls','cats','sups','exps','recur','moves','workers','terms','sheets','outs','taxp','abs','prems','resp','recs','closed'];
 const MA_OBJS=['respNow','acc0','ytd','plan','vac','fired','done','tabs'];
 const MA_CATS=[['pay','Зарплата',1],['paytax','Налоги и взносы с зарплаты',1],['intern','Стажёрские',1],['bonus','Бонусы сотрудникам',1],['ftax','Налоги фирмы'],['rent','Аренда'],['util','Коммунальные услуги'],['net','Связь и интернет'],['soft','Программы и подписки'],['ads','Реклама'],['edu','Обучение'],['car','Транспорт'],['bank','Банк'],['other','Прочее']];
 const MA_METS=[['salary','Оклад','сом в месяц','За отработанные дни по производственному календарю'],['fee','Процент от оплат за обслуживание','%','От денег, которые за месяц заплатили свои контрагенты'],['cp','Сумма за контрагента','сом в месяц','За каждого своего контрагента на обслуживании'],['rep','Сумма за сданный отчёт','сом за отчёт','Получает тот, кто сдал отчёт'],['prem','Премия','сом','Разовая или каждый месяц, с причиной']];
@@ -18,10 +19,12 @@ const MA_KINDS=[['td','Трудовой договор'],['sov','Совмест�
 const maKindName=k=>(MA_KINDS.find(x=>x[0]===k)||['',''])[1];
 function maInit(){MA_LISTS.forEach(k=>{if(!Array.isArray(MA[k]))MA[k]=[]});MA_OBJS.forEach(k=>{if(!MA[k])MA[k]={}});
   if(!MA.cats.length)MA.cats.push(...MA_CATS.map(([id,name,sys])=>({id,name,...(sys?{sys:1}:{})})));
-  if(!MA.met)MA.met={salary:{on:1,v:40000},fee:{on:0,v:15},cp:{on:0,v:5000},rep:{on:0,v:300,by:{}},prem:{on:1}};if(!MA.tariff)MA.tariff='spino'}
+  if(!MA.met)MA.met={salary:{on:1,v:40000},fee:{on:0,v:15},cp:{on:0,v:5000},rep:{on:0,v:300,by:{}},prem:{on:1}};if(!MA.tariff)MA.tariff='spino';
+  // До v231 одна выплата была сразу на нескольких человек: теперь ведомость и по операции на каждого
+  if(MA.outs.some(o=>!o.pl)){const N=[];let n=MA.outs.reduce((a,x)=>Math.max(a,+String(x.id).slice(2)||0),0);MA.outs.forEach(o=>{if(o.pl){N.push(o);return}const au={_ub:o._ub,_cb:o._cb,_ua:o._ua,_ca:o._ca},p={id:maId(MA.pls,'pl'),m:o.m,kind:o.kind,acc:o.acc,date:o.date,rows:Object.entries(o.items).map(([emp,sum])=>({emp,sum})),...au,...(o.del?{del:o.del}:{})};MA.pls.push(p);Object.entries(o.items).forEach(([e,v],i)=>N.push({...o,id:i?'po'+(++n):o.id,items:{[e]:v},pl:p.id}))});MA.outs=N}}
 maInit();
 const maOn=()=>feat('mgmt'),maR2=n=>Math.round((+n||0)*100)/100;
-const maId=(L,p)=>p+(L.reduce((a,x)=>Math.max(a,+String(x.id).slice(p.length)||0),0)+1);
+function maId(L,p){return p+(L.reduce((a,x)=>Math.max(a,+String(x.id).slice(p.length)||0),0)+1)}
 const maCat=id=>MA.cats.find(c=>c.id===id)||{id,name:'Прочее'};
 const maCatsOwn=cur=>MA.cats.filter(c=>!c.sys&&(!c.off||c.id===cur));
 const maSup=id=>MA.sups.find(s=>s.id===id);
@@ -98,7 +101,8 @@ function maCalc(id,m){const t=maTerm(id,m),p=maWho(id),f=MA.fired[id],L=[],add=(
   if(M.rep){const was=maRepPaid(null,m),had=new Set(was.map(x=>x.r)),by=(MA.met.rep||{}).by||{},R=REPORTS.filter(r=>r.status==='Сдан'&&!r.superseded&&maSubDay(r).slice(0,7)===m&&maSubDay(r)>=maStart()&&maRepWho(r)===id&&!had.has(r.id)),v=r=>by[r.t]!=null?by[r.t]:M.rep.v,sum=R.reduce((a,r)=>a+v(r),0);
     reps=R.map(r=>({r:r.id,v:v(r)}));const own=R.some(r=>v(r)!==M.rep.v);add('rep','Сумма за сданный отчёт',`${own?`отчётов: ${R.length}, у части видов своя сумма`:`${som(M.rep.v)} × ${R.length} ${plural(R.length,'отчёт','отчёта','отчётов')}`}`,sum);
     const back=was.filter(x=>x.emp===id&&(y=>!y||y.status!=='Сдан')(REPORTS.find(y=>y.id===x.r)));if(back.length){reps.push(...back.map(x=>({r:x.r,v:-x.v,back:1})));add('rep','Возвращены на исправление',`отчётов: ${back.length}, оплачены в прошлых ведомостях`,-back.reduce((a,x)=>a+x.v,0))}}
-  (X.includes('prem')?[]:MA.prems).filter(x=>x.emp===id&&!x.del&&(x.m===m||x.every&&x.m<=m&&(!x.till||m<=x.till))).forEach(x=>add('prem',x.sum<0?'Премия уменьшена':'Премия',x.why,x.sum));
+  MA.prems.filter(x=>x.emp===id&&!x.del&&x.corr&&x.m===m).forEach(x=>add('corr','Корректировка',x.why,x.sum));
+  (X.includes('prem')?[]:MA.prems).filter(x=>x.emp===id&&!x.del&&!x.corr&&(x.m===m||x.every&&x.m<=m&&(!x.till||m<=x.till))).forEach(x=>add('prem',x.sum<0?'Премия уменьшена':'Премия',x.why,x.sum));
   const pr=L.filter(x=>x.k==='prem').reduce((a,x)=>a+x.sum,0);if(pr<0)add('prem','Премия не бывает меньше нуля','уменьшение больше премии не учитывается',-pr);
   if(t.kind!=='st'&&t.kind!=='ip'){abs.filter(a=>a.kind==='vac').forEach(a=>{const n=maAbsDays(a,m).length,v=maAvgDay(id,a.from.slice(0,7));add('vac','Отпускные',`${n} дн. × ${som(v.v)} в день: ${v.how}`,n*v.v)});
     abs.filter(a=>a.kind==='sick'&&a.sum>0&&a.from.slice(0,7)===m).forEach(a=>add('sick','Больничный',`${fmtD(a.from)}–${fmtD(a.to)}, сумму ввёл бухгалтер`,a.sum));
@@ -117,13 +121,19 @@ const maAdvOf=(r,m)=>maR2(maGot(r.emp,m,'adv')+maCarry(r.emp,m));
 const maBuild=m=>maInMonth(m).filter(p=>!((maCfg(m).off||[]).includes(p.id))).map(p=>maCalc(p.id,m));
 // Отпечаток версии: одобрение в чате относится к показанной ведомости, изменилось хоть одно число — кнопка не срабатывает
 const maVer=(rows,m)=>{const s=JSON.stringify(rows.map(r=>[r.emp,r.gross,r.soc,r.tax,r.net,r.firm,r.top,maAdvOf(r,m)]));let h=7;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return (h>>>0).toString(36)};
-function maSheetSt(s){if(!s)return 'Не рассчитана';if(s.st!=='ok')return 'Черновик';const paid=maOuts(s.m,'pay').length,left=s.rows.reduce((a,r)=>a+maLeft(r,s.m),0);return left<=.004?'Выплачена':paid?'Выплачена частично':'Утверждена'}
-const MA_ST={'Не рассчитана':['gray','circle'],'Черновик':['gray','edit'],'Утверждена':['blue','check'],'Выплачена частично':['yellow','half'],'Выплачена':['green','ok'],'Не оплачен':['gray','circle'],'Оплачен частично':['yellow','half'],'Оплачен':['green','ok'],'Просрочен':['red','alert']};
+function maSheetSt(s){if(!s)return 'Не рассчитана';if(s.fix)return 'Исправляется';if(s.st!=='ok')return 'Черновик';const paid=maOuts(s.m,'pay').length,left=s.rows.reduce((a,r)=>a+maLeft(r,s.m),0);return left<=.004?'Выплачена':paid?'Выплачена частично':'Утверждена'}
+const MA_ST={'Не рассчитана':['gray','circle'],'Черновик':['gray','edit'],'Исправляется':['yellow','edit'],'Утверждена':['blue','check'],'Выплачена частично':['yellow','half'],'Выплачена':['green','ok'],'Не оплачен':['gray','circle'],'Оплачен частично':['yellow','half'],'Оплачен':['green','ok'],'Просрочен':['red','alert']};
 function maSheetWhy(m){return m<ym(maStart())?`Учёт ведётся с ${fmtD(maStart())}`:m>ym(TODAY)?'Месяц ещё не начался':maShut(m)?`${ymLabel(m)} закрыт`:!maInMonth(m).length?'Ни у кого не заполнены условия оплаты':''}
-function maCalcSave(m){let s=maSheet(m);if(s&&s.st==='ok')return s;const rows=maBuild(m);if(!s){s=born({id:maId(MA.sheets,'sh'),m,st:'draft',rows});MA.sheets.push(s)}else{s.rows=rows;touch(s)}s.calc=nowStamp();maLog(s.id,`Ведомость за ${ymLabel(m)} рассчитана: начислено ${som(maSum(rows,'gross'))}, сотрудников ${rows.length}`,1);return s}
-function maApprove(s){s.st='ok';s.okAt=nowStamp();s.okBy=S.me;touch(s);maLog(s.id,`Ведомость за ${ymLabel(s.m)} утверждена: на руки ${som(maSum(s.rows,'net'))}`,1);
+function maCalcSave(m){let s=maSheet(m);if(s&&s.st==='ok'&&!s.fix)return s;const rows=maBuild(m);if(s&&s.fix){s.fix.rows=rows;s.calc=nowStamp();return s}if(!s){s=born({id:maId(MA.sheets,'sh'),m,st:'draft',rows});MA.sheets.push(s)}else{s.rows=rows;touch(s)}s.calc=nowStamp();maLog(s.id,`Ведомость за ${ymLabel(m)} рассчитана: начислено ${som(maSum(rows,'gross'))}, сотрудников ${rows.length}`,1);return s}
+// Документ месяца можно менять: черновик или исправление. Премия, отпуск и табель сразу попадают в него
+const maRecalc=(...M)=>[...new Set(M)].forEach(m=>{const s=maSheet(m);if(s&&(s.st!=='ok'||s.fix)&&!maSheetWhy(m))maCalcSave(m)});
+const maLocked=m=>{const s=maSheet(m);return maShut(m)||!!s&&s.st==='ok'&&!s.fix};
+const maLockErr=m=>maShutErr(m+'-01')||(maLocked(m)?`Документ за ${ymLabel(m)} утверждён: откройте его и нажмите «Исправить»`:'');
+function maApprove(s){if(s.fix)return maFixDone(s);s.st='ok';s.okAt=nowStamp();s.okBy=S.me;touch(s);maLog(s.id,`Ведомость за ${ymLabel(s.m)} утверждена: на руки ${som(maSum(s.rows,'net'))}`,1);
   s.rows.forEach(r=>{const e=EM[r.emp];if(!e)return;const text=tplFill('tgMaSlip',{месяц:ymLabel(s.m)});bellPut(r.emp,{kind:'other',ev:'ma_slip',open:{k:'profile'},text,key:`ma_slip:${s.m}:${s.okAt}`});tgSvc(e,'Расчётный листок готов')})}
-function maPay(m,kind,items,acc,date){const t=maR2(Object.values(items).reduce((a,x)=>a+x,0)),o=born({id:maId(MA.outs,'po'),m,kind,acc,date,items});MA.outs.push(o);maLog(o.id,`${kind==='adv'?'Аванс':'Выплата зарплаты'} за ${ymLabel(m)}: ${som(t)}, человек ${Object.keys(items).length}, счёт «${maAcc(acc).name}»`,1);return o}
+// Каждому человеку — своя операция; pl — ведомость, без неё (выплата через ИИ) ведомость создаётся сразу
+function maPay(m,kind,items,acc,date,pl){const L=Object.entries(items),t=maR2(L.reduce((a,x)=>a+x[1],0));if(!pl){pl=born({id:maId(MA.pls,'pl'),m,kind,acc,date,rows:L.map(([emp,sum])=>({emp,sum}))});MA.pls.push(pl)}
+  L.forEach(([id,v])=>{const o=born({id:maId(MA.outs,'po'),m,kind,acc,date,items:{[id]:v},pl:pl.id});MA.outs.push(o);maLog(o.id,`${kind==='adv'?'Аванс':'Зарплата'} за ${ymLabel(m)}, ${maWho(id).name}: ${som(v)}, счёт «${maAcc(acc).name}»`,1)});maLog(pl.id,`Выплачено ${som(t)}, человек ${L.length}, счёт «${maAcc(acc).name}»`,1);return pl}
 
 /* ── Налог и взносы с зарплаты к уплате: взносы — после утверждения, налог — после выплаты; срок 20-е число следующего месяца ── */
 function maPayTax(){const out=[];MA.sheets.filter(s=>s.st==='ok').forEach(s=>{const due=m=>shiftWork(addMonths(m,1)+'-20'),paid=k=>maR2(MA.taxp.filter(x=>x.m===s.m&&x.kind===k&&!x.del).reduce((a,x)=>a+x.sum,0));
@@ -160,7 +170,9 @@ function maLedger(){const s0=maStart(),L=[],add=(d,acc,sum,g,t,o)=>{if(d>=s0&&su
   maExps().forEach(e=>(e.pays||[]).forEach(p=>{if(!p.del&&p.acc!=='adv')add(p.date,p.acc,-p.sum,'exp:'+e.cat,[maCat(e.cat).name,(maSup(e.sup)||{}).name,e.note].filter(Boolean).join(' · '),{e})}));
   MA.moves.forEach(v=>{if(v.del)return;const t=MA_MV[v.kind]+(v.note?' · '+v.note:'');if(v.kind==='tr'){add(v.date,v.from,-v.sum,'tr',`${t} → ${maAcc(v.to).name}`,{v});add(v.date,v.to,v.sum,'tr',`${t} ← ${maAcc(v.from).name}`,{v});if(v.fee)add(v.date,v.from,-v.fee,'exp:bank','Комиссия за перевод',{v})}
     else add(v.date,v.acc,/-$/.test(v.kind)?-v.sum:v.sum,v.kind,t,{v})});
-  MA.outs.forEach(o=>{if(o.del)return;const it=Object.entries(o.items),st=it.filter(([id])=>(maTerm(id,o.m)||{}).kind==='st').reduce((a,x)=>a+x[1],0),rest=it.reduce((a,x)=>a+x[1],0)-st,t=`${o.kind==='adv'?'Аванс':'Зарплата'} за ${ymLabel(o.m)}`;if(rest)add(o.date,o.acc,-rest,'exp:pay',t,{o});if(st)add(o.date,o.acc,-st,'exp:intern',`Стажёрские за ${ymLabel(o.m)}`,{o})});
+  // Каждая выплата — своя строка с именем; кто не видит зарплату, видит одну сумму на ведомость
+  const pv=can('payView'),OU=MA.outs.filter(o=>!o.del),OG=new Map();if(!pv)OU.forEach(o=>{const k=[o.pl,o.date,o.acc].join('|'),g=OG.get(k);if(g)Object.assign(g.items,o.items);else OG.set(k,{...o,items:{...o.items}})});
+  (pv?OU:[...OG.values()]).forEach(o=>{const nm=pv?' · '+Object.keys(o.items).map(i=>maWho(i).short).join(', '):'',it=Object.entries(o.items),st=it.filter(([id])=>(maTerm(id,o.m)||{}).kind==='st').reduce((a,x)=>a+x[1],0),rest=it.reduce((a,x)=>a+x[1],0)-st,t=`${o.kind==='adv'?'Аванс':'Зарплата'} за ${ymLabel(o.m)}${nm}`;if(rest)add(o.date,o.acc,-rest,'exp:pay',t,{o});if(st)add(o.date,o.acc,-st,'exp:intern',`Стажёрские за ${ymLabel(o.m)}${nm}`,{o})});
   MA.taxp.forEach(x=>{if(!x.del)add(x.date,x.acc,-x.sum,'exp:paytax',`${x.kind==='soc'?'Взносы в Соцфонд':'Подоходный налог'} за ${ymLabel(x.m)}`,{x})});
   BONUSOPS.forEach(b=>{if(!b.del&&b.acc)add(b.date,b.acc,-b.amount,'exp:bonus',maBonT(b),{b})});
   return L.sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:0)}
@@ -200,7 +212,7 @@ function maForecast(){const m=ym(TODAY),L=maLedger(),now=maMoney(L),got=maR2(L.f
   const exp=Math.max(0,maR2(ch-got));return {now,exp,due,pay,end:maR2(now+exp-due-pay)}}
 
 /* ── Закрытие периода: что ещё не готово ── */
-function maCloseNeed(m){const s=maSheet(m),e=lastDay(m),out=[];if(maInMonth(m).length&&(!s||s.st!=='ok'))out.push({t:`Зарплата за ${ymLabel(m)} не утверждена`,go:'pay'});
+function maCloseNeed(m){const s=maSheet(m),e=lastDay(m),out=[];if(maInMonth(m).length&&(!s||s.st!=='ok'))out.push({t:`Зарплата за ${ymLabel(m)} не утверждена`,go:'pay'});if(s&&s.fix)out.push({t:`Исправление зарплаты за ${ymLabel(m)} не записано`,go:'pay'});
   const un=maAccs().filter(a=>a.bank&&!MA.recs.some(r=>r.acc===a.id&&r.date>=e));if(un.length)out.push({t:`Не сверены на конец месяца: ${un.map(a=>a.name).join(', ')}`,go:'main'});
   if(maNoAcc().some(x=>ym(x.d)===m))out.push({t:'Есть оплаты без счёта',go:'main'});if(feat('accounts')&&feat('taxpay')&&!CLOSED.has(m)&&OPS.some(o=>o.kind==='bonus'&&!o.del&&ym(o.date)===m))out.push({t:'Месяц по деньгам клиентов не закрыт: «Сотрудники» → «Бонусы»',go:'bonus'});
   if(m>=ym(TODAY))out.push({t:'Месяц ещё не закончился'});return out}
