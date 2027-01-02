@@ -875,6 +875,10 @@ const t=(e.indicators||[]).find(x=>x.name==='ФОТ');
   if(!db.meta.mgmtVid){db.meta.mgmtVid=1;const R=db.ref,mine=x=>x._ub&&x._ub!=='system',nx=(k,id)=>(r[k]||[]).find(x=>x.id===id),L=R.videos||(R.videos=[]),v=nx('videos','vd-b-mgmt');
     if(v&&!L.some(x=>x.id===v.id))L.push(structuredClone(v));
     [['kbArticles','a_ma'],['news','v229']].forEach(([k,id])=>{const i=(R[k]||[]).findIndex(x=>x.id===id),n=nx(k,id);if(n&&i>=0&&(k==='news'||!mine(R[k][i])))R[k][i]=structuredClone(n)})}
+  // Ролики «Учёта» по вкладкам и новый ролик 31 (02.01.2027, v229): обзор вместо общего урока; ролик, который поправил администратор платформы, не трогаем
+  if(!db.meta.maVids){db.meta.maVids=1;const R=db.ref,mine=x=>x._ub&&x._ub!=='system',L=R.videos||(R.videos=[]);
+    (r.videos||[]).filter(x=>x.id==='vd-claude'||x.id==='vd-b-mgmt'||x.id.startsWith('vd-ma-')).forEach(v=>{const i=L.findIndex(x=>x.id===v.id);if(i<0)L.push(structuredClone(v));else if(!mine(L[i]))L[i]=structuredClone(v)});
+    const n=(r.news||[]).find(x=>x.id==='v229'),i=(R.news||[]).findIndex(x=>x.id==='v229');if(n&&i>=0)R.news[i]=structuredClone(n)}
   if(db.organization&&db.organization.payFirst==null)db.organization.payFirst=true;
   // Доработки 05.12.2026, П3 (ТЗ ed309): «Статус «В работе» у отчётов» включён, если такие отчёты уже есть; «Частичная оплата налога» — выключена
   if(db.organization&&db.organization.workSt==null)db.organization.workSt=(db.reports||[]).some(x=>x.status==='В работе'&&!x.superseded);
