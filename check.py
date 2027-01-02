@@ -83,6 +83,12 @@ def check():
     arts = {a['id'] for a in ref.get('kbArticles', [])}
     videos = {v['id'] for v in ref.get('videos', [])}
     known = {'mod': mods, 'art': arts, 'video': videos}
+    # Ссылки внутри текста новостей: #mod:id(.вкладка), #art:id, #video:id, #feat:функция (ключи FHELP в feat-help.js)
+    feats = set(re.findall(r'^  (\w+):\{(?:t:|v:)', read('src/js/modules/feat-help.js'), re.M))
+    for n in ref.get('news', []):
+        for kind, id_ in re.findall(r'\]\(#(mod|art|video|feat):([\w-]+)', (n.get('md') or '') + (n.get('admMd') or '')):
+            if id_ not in {**known, 'feat': feats}[kind]:
+                errors.append(f'Новость {n["id"]}: в тексте ссылка #{kind}:{id_} — такого нет')
     for n in ref.get('news', []):
         link = n.get('link')
         if not link:

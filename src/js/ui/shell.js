@@ -93,7 +93,7 @@ function modHelpPop(ti,m,adds){const v=typeof vidOfMod==='function'?vidOfMod(m.i
   openPop(ti,`<h4>${esc(m.title)}</h4><div class="mh-d">${esc(m.desc)}</div>${acts.length?`<div class="mh-a">${acts.map((a,i)=>`<button type="button" class="linkbtn" data-mha="${i}">${ic(a.icon||'plus','sm')}${esc(a.label)}</button>`).join('')}</div>`:''}
     <div class="mh-l"><button type="button" class="btn sm" data-mh="scr">${ic('play','sm')}Показать на экране</button>${v.length?`<button type="button" class="btn sm" data-mh="vid">${ic('film','sm')}Видео</button>`:''}<button type="button" class="btn sm" data-mh="kb">${ic('book','sm')}Вся инструкция</button></div>`,
     {cls:'pad mh-pop',mount(el){el.onclick=e=>{const b=e.target.closest('[data-mh],[data-mha]');if(!b)return;closePop();
-      if(b.dataset.mha!=null)return acts[+b.dataset.mha].run();const k=b.dataset.mh;if(k==='scr')tourScreen();else if(k==='vid')vidOpen(v[0].id);else kbHelp()}}})}
+      if(b.dataset.mha!=null)return acts[+b.dataset.mha].run();const k=b.dataset.mh;if(k==='scr')tourScreen();else if(k==='vid')vidModGo(m.id);else kbHelp()}}})}
 // Телефон: плашки модуля — одной строкой из трёх чисел; «Ещё N» раскрывает остальные (выбор запоминается на сеанс)
 const PL_ALL=new Set();
 function plMob(m){if(!isMobile())return;const pl=$('#mbody .plates:not(.static)');if(!pl)return;const n=pl.querySelectorAll('.plate').length;if(n<=4){pl.classList.add('pl-all');return}
