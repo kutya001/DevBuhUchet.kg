@@ -868,6 +868,9 @@ const t=(e.indicators||[]).find(x=>x.name==='ФОТ');
     (R.avgWages||[]).forEach(w=>{const n=(r.avgWages||[]).find(x=>x.id===w.id);if(n&&n.full&&w.full==null)w.full=n.full});
     {const w=['v229','v230'];R.news=(R.news||[]).filter(x=>!['v231','v232','v233'].includes(x.id));w.forEach(k=>{const n=(r.news||[]).find(x=>x.id===k),i=R.news.findIndex(x=>x.id===k);if(n&&i>=0)R.news[i]=structuredClone(n);else if(n)R.news.push(structuredClone(n))})}
     if(U&&N){['tabs','rows'].forEach(k=>{if(U[k])['ma.money','ma.exp'].forEach(x=>delete U[k][x])});[['mods','ma'],['add','ma'],['cards','ma'],...Object.keys(N.tabs).filter(x=>x.startsWith('ma.')).map(x=>['tabs',x]),...Object.keys(N.rows).filter(x=>x.startsWith('ma.')).map(x=>['rows',x])].forEach(([k,x])=>{if(U[k])U[k][x]=N[k][x]})}}
+  // Ревью инструкций 02.01.2027 (v229): закрытый месяц, ИИ и деньги фирмы, списки модулей, сообщения Telegram, «Показать как» оплаты проекта, пояснения роликов; правки администратора платформы не трогаются
+  if(!db.meta.inst229){db.meta.inst229=1;const R=db.ref,mine=x=>x._ub&&x._ub!=='system';
+    [['kbArticles',['a_about','a2','a4','a5','a7','a8','a10','a12','a13','a18','a21','a22','a_ai','a_kpi']],['kbShows',['sh-tranche']],['videos',['vd-oops','vd-b-projects']]].forEach(([k,ids])=>ids.forEach(id=>{const L=R[k]||[],i=L.findIndex(x=>x.id===id),n=(r[k]||[]).find(x=>x.id===id);if(n&&i>=0&&!mine(L[i]))L[i]=structuredClone(n)}))}
   // Видео урока «Учёт» (02.01.2027, v229): ролик, кнопка в статье и ссылка в новости — в справочники, сохранённые раньше
   if(!db.meta.mgmtVid){db.meta.mgmtVid=1;const R=db.ref,mine=x=>x._ub&&x._ub!=='system',nx=(k,id)=>(r[k]||[]).find(x=>x.id===id),L=R.videos||(R.videos=[]),v=nx('videos','vd-b-mgmt');
     if(v&&!L.some(x=>x.id===v.id))L.push(structuredClone(v));
